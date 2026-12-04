@@ -1,0 +1,21 @@
+# Secrets: only .env.example goes to GitHub
+.env
+.env.*
+!.env.example
+
+# Dependencies, builds, local databases, logs
+node_modules/
+dist/
+build/
+coverage/
+*.log
+*.sqlite
+*.db
+pgdata/
+.pglite/
+
+# Claude desktop worktrees
+.claude/worktrees/
+
+# Drafts and scratch files
+*.tmp
