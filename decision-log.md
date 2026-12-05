@@ -20,6 +20,8 @@ and the choice it supersedes.
 | D-1 | Me | 2026-12-05 | One discussion room per request; opening it closes the request to new quotes. | Demo design | My answer in the project chat, 5 Dec 08:58 | A6 (assumption) |
 | D-2 | Me | 2026-12-05 | The buyer may open a discussion on a quote with gaps: each gap is acknowledged and carried into the room agenda. | Demo design | My answer in the project chat, 5 Dec 08:58 | A19 (assumption) |
 | D-3 | Me | 2026-12-05 | Reuse only Diesel's stack and patterns, written fresh; no Diesel code, contract, signature, invoice, payment or fee modules. | Build jobs | My answer in the project chat, 5 Dec 08:58 | — |
+| D-4 | Me | 2026-12-05 | Bolder look now, "like Diesel but more unique and spontaneous": dark background, motion, a richer public site. The m1 light look was "very basic". | Demo design | My answers in the project chat, 5 Dec 13:13–13:14 | A9 (light theme) |
+| D-5 | Me | 2026-12-05 | Keep building the next steps (requests, quotes, comparison, room) alongside the design work. | Build jobs | The project chat, 5 Dec 13:20 | — |
 
 Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed by the user".
 
@@ -74,6 +76,8 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | A32 | Claude | 2026-12-05 | The engine runs as the database owner; every page and API read runs as role `pmgt_app` (RLS by `app.user_id` / `app.org_id`) or `pmgt_operator` (views `case_metadata` and `audit_metadata` only) | m1 | Design review 4.3; `app/docs/data-model.md` |
 | A33 | Claude | 2026-12-05 | Session: signed cookie with a random secret generated on first run in `app/.local/` (not committed); SameSite=Lax; no CSRF token (local demo only) | m1 | `instruction.md` "Claude decides" |
 | A34 | Claude | 2026-12-05 | Libraries: Fastify 5, @fastify/cookie, @fastify/formbody, PGlite 0.3, pg, tsx (runs TypeScript without a build step), dotenv, Vitest 3, Playwright (T21; browser download optional); own small HTML templating with escaping | m1 | D-3; A10 |
+| A36 | Claude | 2026-12-05 | Look "Hallmark" for D-4: the blueprint palette turned to night (charcoal ground, ivory text, brass and a lighter gold), hallmark seals, ingot-shaped bars, molten light; CSS-only motion that stops under reduced motion. Public site sections: how it works, private by design, eight workspaces, JARVIS 16 specialists (proposed names), boundaries, roadmap | m1 | D-4 |
+| A37 | Claude | 2026-12-05 | Default port 3027 instead of 3000, because Diesel holds 3000 on my PC | m1 | My try on 5 Dec |
 | A35 | Claude | 2026-12-05 | The ribbon shows the responsible person with the org letter ("Ana (A)") and "—" for an empty deadline; a closed case shows next action "none" | m1 | Design review 3.4 |
 
 ## 5 Open checks

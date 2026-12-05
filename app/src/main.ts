@@ -2,7 +2,7 @@
 import { openConfiguredDb, prepareDb, localSecret, assertPortFree } from './config.js';
 import { buildApp } from './app.js';
 
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 3027);
 await assertPortFree(port);
 const db = await openConfiguredDb();
 const { applied, seeded } = await prepareDb(db);
@@ -12,7 +12,7 @@ try {
   await app.listen({ port, host: 'localhost' });
 } catch (e: any) {
   if (e?.code === 'EADDRINUSE') {
-    console.error(`Port ${port} is already in use. Stop the other program or start with another port (see SETUP-WINDOWS.md, "Port 3000 is taken").`);
+    console.error(`Port ${port} is already in use. Stop the other program or start with another port (see SETUP-WINDOWS.md, "Port 3027 is taken").`);
     process.exit(1);
   }
   throw e;

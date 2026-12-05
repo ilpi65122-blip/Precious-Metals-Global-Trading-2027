@@ -55,7 +55,7 @@ export async function assertPortFree(port: number): Promise<void> {
     srv.listen({ port, host: 'localhost' }, () => srv.close(() => resolve(true)));
   });
   if (!free) {
-    console.error(`Port ${port} is already in use. Is the demo already running in another window? Stop it, or start on another port (see SETUP-WINDOWS.md, "Port 3000 is taken").`);
+    console.error(`Port ${port} is already in use. Is the demo already running in another window? Stop it, or start on another port (see SETUP-WINDOWS.md, "Port 3027 is taken").`);
     process.exit(1);
   }
 }

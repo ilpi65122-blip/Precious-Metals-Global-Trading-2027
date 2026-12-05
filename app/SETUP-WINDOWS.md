@@ -37,7 +37,7 @@ npm run demo
 ```
 
 It creates the database if needed (`app\.pglite\`), applies the migrations, writes the seed, and starts the server.
-When it prints `Open http://localhost:3000`, open **http://localhost:3000** in your browser.
+When it prints `Open http://localhost:3027`, open **http://localhost:3027** in your browser.
 Leave PowerShell open while you use the demo.
 
 ## 4. Walk through it (Task steps 1 to 8)
@@ -52,7 +52,7 @@ Leave PowerShell open while you use the demo.
    Go **Back to the trade desk** and open a second case (`PMGT-2027-002`). On it, type a reason (optional) and click
    **Cancel case**: its ribbon changes to `Cancelled · — · none · — · v2`. `PMGT-2027-001` stays in Draft.
    Click **Sign out** (top right).
-5. **Ben Seller, Bo Finance, Dev Outsider**: each sees "No cases". Type `http://localhost:3000/cases/PMGT-2027-001`
+5. **Ben Seller, Bo Finance, Dev Outsider**: each sees "No cases". Type `http://localhost:3027/cases/PMGT-2027-001`
    in the address bar: "Not found" (404).
 6. **Bea Admin** (Quillstone Refining, B): click **Organization console**. Next to Ben Seller, type a reason and click
    **Revoke**. Ben's status turns "revoked". Then sign in as **Ben**: "Your access has ended." and no data.
@@ -109,17 +109,17 @@ database for the demo (for example `pmgt_demo`), then `npm run demo`.
 
 Press **Ctrl+C** in the PowerShell window that runs the demo (answer `Y` if Windows asks "Terminate batch job").
 
-## 8. Port 3000 is taken
+## 8. Port 3027 is taken
 
-The demo says `Port 3000 is already in use`. Either stop the other program, or start on another port:
+The demo says `Port 3027 is already in use`. Either stop the other program, or start on another port:
 
 ```powershell
-$env:PORT = "3001"
+$env:PORT = "3028"
 npm run demo
-# then open http://localhost:3001
+# then open http://localhost:3028
 ```
 
-To see which program holds port 3000: `Get-NetTCPConnection -LocalPort 3000 | Select-Object OwningProcess`, then
+To see which program holds port 3027: `Get-NetTCPConnection -LocalPort 3027 | Select-Object OwningProcess`, then
 `Get-Process -Id <that number>`.
 
 ## If something goes wrong

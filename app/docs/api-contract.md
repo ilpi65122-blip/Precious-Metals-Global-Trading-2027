@@ -1,6 +1,6 @@
 # API contract (m1 Spine)
 
-SYNTHETIC DEMO. Local only (`http://localhost:3000`). Design source: `milestones/m0-demo-design/DESIGN-REVIEW.md`
+SYNTHETIC DEMO. Local only (`http://localhost:3027`). Design source: `milestones/m0-demo-design/DESIGN-REVIEW.md`
 3.1, 4.1, 4.2, 4.3, 4.4. Rules source: `Precious-Metals-Global-Trading-2027/BLUEPRINT.md` ch. 3 and 5.
 
 ## 1 Who is who (seed)

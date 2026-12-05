@@ -8,7 +8,7 @@ Status: **built and checked; waiting for Geo's try on the Windows PC.** On revie
 
 ## How to start it
 See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell:
-`git fetch`, `git switch m1-spine`, `cd app`, `npm install`, `npm run demo`, open http://localhost:3000.
+`git fetch`, `git switch m1-spine`, `cd app`, `npm install`, `npm run demo`, open http://localhost:3027 (moved from 3000, which the Diesel demo uses on the PC).
 
 ## Per increment: journey, permissions, data, failures, tests, rollback
 - **Journey:** public page → sign in as a synthetic person → Ana opens and cancels cases → Ben, Bo, Dev see "No cases" →

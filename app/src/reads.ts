@@ -2,7 +2,7 @@
 import { asReader, type Db } from './db/db.js';
 import type { Actor } from './engine/actor.js';
 
-export interface ClockView { label: string; day: number; time: string; at: string; version: number }
+export interface ClockView { label: string; day: number; time: string; at: string; version: number; epoch: string }
 
 export function clockLabel(epoch: Date, at: Date): { label: string; day: number; time: string } {
   const mins = Math.floor((at.getTime() - epoch.getTime()) / 60000);
@@ -18,22 +18,26 @@ export async function readClock(db: Db): Promise<ClockView> {
   // The clock is not tenant data; read it as the restricted operator role (it has SELECT on demo_clock only).
   const r = (await asReader(db, { role: 'operator' }, (tx) => tx.query('SELECT epoch, current_at, version FROM demo_clock WHERE id = 1')))[0];
   const epoch = new Date(r.epoch); const at = new Date(r.current_at);
-  return { ...clockLabel(epoch, at), at: at.toISOString(), version: r.version };
+  return { ...clockLabel(epoch, at), at: at.toISOString(), version: r.version, epoch: epoch.toISOString() };
 }
 
-export interface CaseView { id: string; status: string; responsible: string; nextAction: string; deadline: string | null; version: number; gaps: number }
+export interface CaseView { id: string; status: string; responsible: string; nextAction: string; deadline: string | null; version: number; gaps: number; createdAt?: string; openedBy?: string; buyerOrg?: string }
 
 const CASE_SELECT = `
   SELECT c.id, c.status, c.next_action, c.deadline, c.version, c.open_gaps,
-         coalesce(u.short_name || ' (' || o.letter || ')', '—') AS responsible
+         coalesce(u.short_name || ' (' || o.letter || ')', '—') AS responsible,
+         c.created_at, cb.display_name AS opened_by, bo.name || ' (' || bo.letter || ')' AS buyer_org
     FROM cases c
+    LEFT JOIN users cb ON cb.id = c.created_by
+    LEFT JOIN organizations bo ON bo.id = c.buyer_org_id
     LEFT JOIN users u ON u.id = c.responsible_user_id
     LEFT JOIN case_assignments ra ON ra.case_id = c.id AND ra.user_id = c.responsible_user_id
     LEFT JOIN organizations o ON o.id = ra.org_id`;
 
 function toCase(r: any): CaseView {
   return { id: r.id, status: r.status, responsible: r.responsible, nextAction: r.next_action ?? 'none',
-    deadline: r.deadline ? new Date(r.deadline).toISOString() : null, version: r.version, gaps: r.open_gaps };
+    deadline: r.deadline ? new Date(r.deadline).toISOString() : null, version: r.version, gaps: r.open_gaps,
+    createdAt: r.created_at ? new Date(r.created_at).toISOString() : undefined, openedBy: r.opened_by ?? undefined, buyerOrg: r.buyer_org ?? undefined };
 }
 
 export async function listCases(db: Db, actor: Actor): Promise<CaseView[]> {

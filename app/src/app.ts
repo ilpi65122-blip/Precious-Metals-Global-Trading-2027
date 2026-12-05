@@ -117,7 +117,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const found = await reads.getCase(db, req.actor, id);
     if (!found) { await auditDeniedRead(db, identity(req.actor), 'case.view', 'case', id); return sendHtml(reply, views.notFoundPage(await ctx(req)), 404); }
     const msg = (req.query as any).msg;
-    sendHtml(reply, views.casePage(await ctx(req), found.c, canCase(req.actor, found.c.status, found.assignmentPerms), typeof msg === 'string' ? msg.slice(0, 200) : undefined));
+    const timeline = await reads.caseAudit(db, req.actor, id);
+    sendHtml(reply, views.casePage(await ctx(req), found.c, canCase(req.actor, found.c.status, found.assignmentPerms), timeline, typeof msg === 'string' ? msg.slice(0, 200) : undefined));
   });
   app.post('/cases/:id/cancel', async (req, reply) => {
     const id = (req.params as any).id as string;
@@ -163,7 +164,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!(await towerGuard(req, reply))) return;
     const audit = await reads.towerAudit(db);
     const msg = (req.query as any).msg;
-    sendHtml(reply, views.towerPage(await ctx(req), await reads.towerCases(db), audit.deniedCount, typeof msg === 'string' ? msg.slice(0, 200) : undefined));
+    sendHtml(reply, views.towerPage(await ctx(req), await reads.towerCases(db), audit.deniedCount, audit.events.slice(0, 8), typeof msg === 'string' ? msg.slice(0, 200) : undefined));
   });
   app.get('/tower/audit', async (req, reply) => {
     if (!(await towerGuard(req, reply))) return;
@@ -213,12 +214,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       };
     });
     api.get('/clock', async () => reads.readClock(db));
-    api.get('/cases', async (req) => ({ cases: await reads.listCases(db, req.actor!) }));
+    const pick = (c: reads.CaseView) => ({ id: c.id, status: c.status, responsible: c.responsible, nextAction: c.nextAction, deadline: c.deadline, version: c.version, gaps: c.gaps });
+    api.get('/cases', async (req) => ({ cases: (await reads.listCases(db, req.actor!)).map(pick) }));
     api.get('/cases/:id', async (req, reply) => {
       const id = (req.params as any).id as string;
       const found = await reads.getCase(db, req.actor!, id);
       if (!found) { await auditDeniedRead(db, identity(req.actor!), 'case.view', 'case', id); return notFoundJson(reply); }
-      return { case: found.c, can: canCase(req.actor!, found.c.status, found.assignmentPerms) };
+      return { case: pick(found.c), can: canCase(req.actor!, found.c.status, found.assignmentPerms) };
     });
     api.get('/cases/:id/audit', async (req, reply) => {
       const id = (req.params as any).id as string;
