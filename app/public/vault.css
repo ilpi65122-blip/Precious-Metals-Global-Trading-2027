@@ -1,14 +1,14 @@
-/* PMGT 2027 · SYNTHETIC DEMO · "Vault" motion layer, loaded after app.css (owner, 5 Dec 2026: "look at the animation
-   of the Diesel site, do the same thing adapted to rare metals; make it 3D, dynamic and spontaneous").
-   Same ideas as Diesel's motion (light field, perspective floor, floating 3D stage, scroll-driven entrances,
-   pointer light), written fresh for metals: gold light, a vault floor, gold dust, a turning bar, a pour.
-   Decoration only. Everything that moves stops under prefers-reduced-motion (bottom of this file and app.css). */
+/* PMGT 2027 · SYNTHETIC DEMO · "Vault" motion layer, loaded after app.css (owner, 5 Dec 2026: adapt the Diesel
+   animation to metals, 3D, dynamic and spontaneous, but not too similar to Diesel). Metal-only motifs:
+   a turning vault-door dial, gold dust, a gold-framed picture lifted from a tray, hallmark punches stamped in one by
+   one, a swinging assay tag, a turning bar, an exploded quote, a pour. Decoration only; everything that moves
+   stops under prefers-reduced-motion (bottom of this file and app.css). */
 
 :root { --settle: cubic-bezier(.2,.7,.1,1); }
 body { isolation: isolate; background: var(--night); }
 body::before { z-index: 0; }
 
-/* ---------- The vault: fixed light field, moving floor, rising gold dust ---------- */
+/* ---------- The vault: fixed light field, a turning vault-door dial, rising gold dust ---------- */
 .vault { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .vault .vg { position: absolute; border-radius: 50%; filter: blur(60px); }
 .vault .v1 { width: 52vw; height: 52vw; left: -16vw; top: -22vw; background: radial-gradient(closest-side, rgba(233,194,122,.26), transparent); animation: vdrift1 26s ease-in-out infinite alternate; }
@@ -16,11 +16,16 @@ body::before { z-index: 0; }
 .vault .v3 { width: 46vw; height: 30vw; left: 28vw; bottom: -12vw; background: radial-gradient(closest-side, rgba(200,208,214,.10), transparent); animation: vdrift1 37s ease-in-out -9s infinite alternate-reverse; }
 @keyframes vdrift1 { to { transform: translate3d(9vw, 7vh, 0) scale(1.12); } }
 @keyframes vdrift2 { to { transform: translate3d(-7vw, 9vh, 0) scale(.88); } }
-.vault .floor { position: absolute; left: -50%; right: -50%; bottom: -14vh; height: 62vh; transform-origin: 50% 100%; transform: perspective(520px) rotateX(72deg);
-  background-image: linear-gradient(rgba(233,194,122,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(233,194,122,.13) 1px, transparent 1px);
-  background-size: 72px 72px; -webkit-mask-image: linear-gradient(0deg, #000 10%, transparent 85%); mask-image: linear-gradient(0deg, #000 10%, transparent 85%);
-  animation: vfloor 8s linear infinite; }
-@keyframes vfloor { to { background-position: 0 72px, 0 0; } }
+/* Vault-door dial, low on the right: three rings of tick marks turning at their own pace and direction */
+.vault .dial { position: absolute; right: -26vmax; bottom: -34vmax; width: 66vmax; height: 66vmax; opacity: .3; }
+.vault .dial i { position: absolute; border-radius: 50%; inset: 0;
+  background: repeating-conic-gradient(from 0deg, rgba(233,194,122,.55) 0 .35deg, transparent .35deg 3deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 93%, #000 94%, #000 99%, transparent 100%); mask: radial-gradient(closest-side, transparent 93%, #000 94%, #000 99%, transparent 100%);
+  animation: dial 140s linear infinite; }
+.vault .dial i:nth-child(2) { inset: 12%; background: repeating-conic-gradient(from 0deg, rgba(233,194,122,.45) 0 1deg, transparent 1deg 10deg); animation-duration: 90s; animation-direction: reverse; }
+.vault .dial i:nth-child(3) { inset: 26%; background: repeating-conic-gradient(from 0deg, rgba(200,208,214,.35) 0 .6deg, transparent .6deg 6deg); animation-duration: 60s; }
+.vault .dial::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(233,194,122,.12); box-shadow: inset 0 0 0 12vmax rgba(233,194,122,.015); }
+@keyframes dial { to { transform: rotate(360deg); } }
 .vault .dust i { position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%;
   background: radial-gradient(circle, #FFF1CC, var(--gold) 55%, transparent 70%); box-shadow: 0 0 8px rgba(247,223,168,.8); opacity: 0;
   animation: dust var(--t) linear var(--d) infinite; }
@@ -48,45 +53,37 @@ html.spot-on::after { opacity: 1; }
 .hero3d .lead { font-size: clamp(1.1rem, 1.5vw, 1.3rem); color: var(--soft); max-width: 40ch; animation: rise 1s var(--ease) .35s both; }
 .hero3d .actions { animation: rise 1s var(--ease) .5s both; margin-top: 1.4rem; }
 
-.stage3d { position: relative; perspective: 1300px; perspective-origin: 30% 40%; padding: 1.5rem 0 2.5rem; animation: rise 1.2s var(--ease) .2s both; }
-.plate3d { margin: 0; position: relative; transform-style: preserve-3d; transform: rotateY(-16deg) rotateX(7deg); transform-origin: 40% 50%;
-  animation: plate-in 1.6s var(--ease) .15s both, plate-float 9s ease-in-out 1.75s infinite alternate; }
-.plate3d img { display: block; width: 100%; height: auto; aspect-ratio: 1672 / 941; object-fit: cover; border-radius: 20px;
-  box-shadow: 0 60px 100px -40px rgba(0,0,0,.95), 0 0 0 1px rgba(247,223,168,.18), -40px 10px 90px -40px rgba(233,194,122,.55); }
-.plate3d::after { content: ""; position: absolute; inset: 0; border-radius: 20px; pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgba(255,240,205,.28) 48%, transparent 60%); background-size: 250% 100%; background-position: 120% 0; animation: plate-glint 7s ease-in-out 2.5s infinite; }
-@keyframes plate-in { from { opacity: 0; transform: translate3d(60px, 40px, -260px) rotateY(-48deg) rotateX(22deg); filter: blur(10px); } to { opacity: 1; transform: rotateY(-16deg) rotateX(7deg); filter: none; } }
-@keyframes plate-float { to { transform: rotateY(-9deg) rotateX(3deg) translateY(-12px); } }
+.stage3d { position: relative; perspective: 1400px; padding: 1.5rem 0 1rem; animation: rise 1.2s var(--ease) .2s both; }
+/* The picture sits in a bevelled gold frame, lifted off a tray: it rises flat, then rocks gently like metal on a scale */
+.plate3d { margin: 0; position: relative; transform-origin: 50% 100%; transform: rotateX(8deg) rotateZ(-1.2deg);
+  animation: lift-in 1.6s var(--ease) .15s both, rock 10s ease-in-out 1.75s infinite alternate; }
+.plate3d img { display: block; width: 100%; height: auto; aspect-ratio: 1672 / 941; object-fit: cover; border-radius: 6px; padding: 7px;
+  background: linear-gradient(135deg, #FBE7B8, #B9853E 28%, #F0CE8A 52%, #8F6327 78%, #E9C27A);
+  box-shadow: 0 50px 80px -36px rgba(0,0,0,.95), 0 0 0 1px rgba(42,29,8,.6), 0 0 60px -20px rgba(233,194,122,.5); }
+.plate3d::after { content: ""; position: absolute; left: 7px; right: 7px; top: 7px; aspect-ratio: 1672 / 941; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,240,205,.22) 48%, transparent 60%); background-size: 250% 100%; background-position: 120% 0; animation: plate-glint 8s ease-in-out 3s infinite; }
+@keyframes lift-in { from { opacity: 0; transform: translateY(80px) rotateX(70deg) scale(.9); filter: blur(10px); } to { opacity: 1; transform: rotateX(8deg) rotateZ(-1.2deg); filter: none; } }
+@keyframes rock { 0% { transform: rotateX(8deg) rotateZ(-1.2deg); } 50% { transform: rotateX(4deg) rotateZ(.6deg) translateY(-8px); } 100% { transform: rotateX(6deg) rotateZ(1.4deg) translateY(-4px); } }
 @keyframes plate-glint { 0%, 55% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
-.plate3d figcaption { margin-top: .7rem; font-size: .85rem; color: var(--ivory); display: inline-block; background: rgba(14,22,28,.85); padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--line); }
-.stage3d .seal { position: absolute; left: -46px; top: -8px; width: 128px; height: 128px; z-index: 3; filter: drop-shadow(0 18px 24px rgba(0,0,0,.6));
+.plate3d figcaption { display: table; margin: .8rem 0 0 auto; font-size: .85rem; color: var(--ivory); background: rgba(14,22,28,.85); padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--line); }
+.stage3d .seal { position: absolute; left: -58px; top: 34%; width: 116px; height: 116px; z-index: 3; filter: drop-shadow(0 18px 24px rgba(0,0,0,.6));
   animation: rise 1.2s var(--ease) .9s both, seal-bob 6s ease-in-out 2s infinite alternate; }
 @keyframes seal-bob { to { transform: translateY(-10px) rotate(-6deg); } }
 
-/* The glass case card floating in front of the plate */
-.vault-card { position: absolute; right: -10px; top: 9%; z-index: 4; width: min(290px, 52%); margin: 0; padding: 14px; border-radius: 20px; color: var(--ivory);
-  background: linear-gradient(160deg, rgba(46,40,30,.80), rgba(14,22,28,.86)); border: 1px solid rgba(247,223,168,.28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 34px 60px -22px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.12), 0 0 40px -16px rgba(233,194,122,.6);
-  transform: translateZ(90px) rotateY(-12deg) rotateX(4deg); animation: card-in 1.3s var(--ease) 1s both, card-float 7s ease-in-out 2.3s infinite alternate; }
-@keyframes card-in { from { opacity: 0; transform: translate3d(50px, 50px, 0) rotateY(-36deg) rotateX(20deg); filter: blur(8px); } to { opacity: 1; transform: translateZ(90px) rotateY(-12deg) rotateX(4deg); filter: none; } }
-@keyframes card-float { to { transform: translateZ(90px) rotateY(-7deg) rotateX(2deg) translateY(-14px); } }
-.vc-top { display: flex; justify-content: space-between; align-items: center; font: 800 .78rem/1 var(--font); letter-spacing: .06em; margin-bottom: 10px; }
-.vc-top span:first-child { background: rgba(233,194,122,.14); color: var(--gold-hi); padding: 5px 10px; border-radius: 999px; }
-.vc-live { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); font: 800 .66rem/1 var(--font); letter-spacing: .16em; }
-.vc-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: vc-ping 1.8s ease-out infinite; }
-@keyframes vc-ping { 0% { box-shadow: 0 0 0 0 rgba(233,194,122,.7); } 70%, 100% { box-shadow: 0 0 0 8px rgba(233,194,122,0); } }
-.vc-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: .84rem; }
-.vc-steps li { padding: 7px 10px; border-radius: 10px; background: rgba(250,248,243,.06); animation: rise .7s var(--ease) both; }
-.vc-steps li:nth-child(1) { animation-delay: 1.6s; } .vc-steps li:nth-child(2) { animation-delay: 2s; } .vc-steps li:nth-child(3) { animation-delay: 2.4s; }
-.vc-steps li:nth-child(4) { animation-delay: 2.8s; } .vc-steps li:nth-child(5) { animation-delay: 3.2s; }
-.vc-steps li.warn { color: #F5C2AE; background: rgba(217,150,122,.12); }
-.vc-steps li.ok { color: var(--night); background: linear-gradient(90deg, var(--gold-hi), var(--gold)); font-weight: 800; }
-.vc-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-bottom: 10px; }
-.vc-bar i { height: 3px; border-radius: 2px; background: rgba(250,248,243,.14); }
-.vc-bar i:nth-child(-n+4) { background: var(--gold); transform-origin: left; animation: seg .45s var(--ease) both; }
-.vc-bar i:nth-child(1) { animation-delay: 1.7s; } .vc-bar i:nth-child(2) { animation-delay: 2.1s; } .vc-bar i:nth-child(3) { animation-delay: 2.5s; } .vc-bar i:nth-child(4) { animation-delay: 2.9s; }
-@keyframes seg { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.vc-foot { margin: 0; } .vc-foot b { display: block; font-size: .95rem; } .vc-foot span { font-size: .78rem; color: var(--muted); }
+/* Hallmark punches: five shaped marks stamped in one after another, like marks struck into a bar */
+.punches { list-style: none; display: flex; flex-wrap: wrap; gap: .55rem; margin: .4rem 0 0; padding: 0; position: relative; z-index: 2; }
+.punches li { display: grid; place-items: center; min-width: 52px; height: 36px; padding: 0 .7rem; color: #2A1D08; font: 900 .78rem/1 var(--font); letter-spacing: .1em;
+  background: linear-gradient(160deg, #FFF1CC, #E9C27A 40%, #A9772F); text-shadow: 0 1px 0 rgba(255,255,255,.45);
+  box-shadow: inset 0 -2px 0 rgba(42,29,8,.35), inset 0 2px 0 rgba(255,255,255,.5); filter: drop-shadow(0 8px 10px rgba(0,0,0,.6));
+  animation: strike .55s cubic-bezier(.2,1.6,.4,1) both; }
+.punches .p-shield { clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); height: 42px; align-content: start; padding-top: 9px; }
+.punches .p-oval { border-radius: 50%; }
+.punches .p-rect { border-radius: 4px; }
+.punches .p-oct { clip-path: polygon(22% 0, 78% 0, 100% 30%, 100% 70%, 78% 100%, 22% 100%, 0 70%, 0 30%); }
+.punches .p-round { border-radius: 50%; min-width: 36px; width: 36px; padding: 0; background: linear-gradient(160deg, #F4F7F9, #C8D0D6 45%, #7E8A93); }
+.punches li:nth-child(1) { animation-delay: 1.2s; } .punches li:nth-child(2) { animation-delay: 1.55s; } .punches li:nth-child(3) { animation-delay: 1.9s; }
+.punches li:nth-child(4) { animation-delay: 2.25s; } .punches li:nth-child(5) { animation-delay: 2.6s; }
+@keyframes strike { 0% { opacity: 0; transform: scale(1.9) translateY(-20px); filter: blur(4px); } 70% { opacity: 1; transform: scale(.92); } 100% { opacity: 1; transform: none; } }
 
 /* ---------- Showcase: the turning bar, the exploded quote, the pour ---------- */
 .showcase { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; }
@@ -96,9 +93,9 @@ html.spot-on::after { opacity: 1; }
 .show-stage { position: relative; overflow: hidden; isolation: isolate; border-radius: 22px; aspect-ratio: 16 / 10; border: 1px solid var(--line-2);
   background: radial-gradient(70% 60% at 50% 0%, rgba(233,194,122,.22), transparent 65%), radial-gradient(90% 70% at 50% 110%, rgba(217,150,122,.14), transparent 60%), linear-gradient(180deg, #1B2730, #0C1318);
   box-shadow: 0 40px 70px -36px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06); }
-.show-stage::before { content: ""; position: absolute; left: -30%; right: -30%; bottom: -18%; height: 60%; z-index: -1; transform: perspective(380px) rotateX(70deg);
-  background-image: linear-gradient(rgba(233,194,122,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(233,194,122,.16) 1px, transparent 1px); background-size: 40px 40px;
-  -webkit-mask-image: linear-gradient(0deg, #000, transparent 90%); mask-image: linear-gradient(0deg, #000, transparent 90%); animation: vfloor 6s linear infinite; }
+.show-stage::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: -40%; aspect-ratio: 1; z-index: -1; transform: perspective(500px) rotateX(72deg);
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(233,194,122,.16) 0 1deg, transparent 1deg 12deg), repeating-radial-gradient(circle at 50% 50%, rgba(233,194,122,.14) 0 1px, transparent 1px 34px);
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent); mask-image: radial-gradient(closest-side, #000 55%, transparent); animation: dial 40s linear infinite; }
 
 /* 1 The bar in the round: a CSS 3D ingot turning under the light */
 .bar-stage { display: grid; place-items: center; perspective: 900px; }
@@ -151,25 +148,25 @@ html.spot-on::after { opacity: 1; }
 .marks li:nth-child(4) { animation-delay: 4.05s; } .marks li:nth-child(5) { animation-delay: 5.4s; }
 @keyframes mark-lit { 0%, 8% { color: rgba(250,248,243,.4); text-shadow: none; } 14%, 80% { color: #2A1D08; text-shadow: 0 1px 0 rgba(255,255,255,.5); } 100% { color: rgba(250,248,243,.4); } }
 
-/* ---------- Sign-in: a floating 3D assay pass beside the heading ---------- */
-.signin-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 2.5rem; align-items: center; margin-bottom: 1.5rem; }
-.assay-stage { perspective: 1100px; padding: 10px 0; }
-.assay { position: relative; aspect-ratio: 1.586; border-radius: 22px; overflow: hidden; transform-style: preserve-3d; transform: rotateY(-22deg) rotateX(12deg) rotateZ(-3deg);
-  background: linear-gradient(135deg, #3B2C14 0%, #1E2C35 46%, #0E161C 100%); border: 1px solid rgba(247,223,168,.35);
-  box-shadow: 0 60px 90px -40px rgba(0,0,0,.95), -30px 30px 80px -40px rgba(233,194,122,.6), inset 0 1px 0 rgba(255,255,255,.18);
-  animation: pass-in 1.4s var(--ease) .25s both, pass-float 8s ease-in-out 1.65s infinite alternate; }
-@keyframes pass-in { from { opacity: 0; transform: translate3d(80px, 60px, -200px) rotateY(-64deg) rotateX(30deg); filter: blur(10px); } to { opacity: 1; transform: rotateY(-22deg) rotateX(12deg) rotateZ(-3deg); filter: none; } }
-@keyframes pass-float { to { transform: rotateY(-12deg) rotateX(6deg) rotateZ(-1deg) translateY(-14px); } }
-.assay-face { position: absolute; inset: 0; padding: 22px 24px; display: grid; align-content: start; gap: 4px; color: var(--ivory); }
-.assay-face b { font: 800 1.15rem/1.2 var(--font); letter-spacing: .16em; margin-top: 12px; }
-.assay-sub { color: var(--gold); font: 800 .68rem/1.4 var(--font); letter-spacing: .14em; text-transform: uppercase; margin-top: 12px; }
-.assay-chip { width: 58px; height: 30px; clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); border-radius: 4px;
-  background: linear-gradient(135deg, #FBE7B8, #C08E44 55%, #F0CE8A); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
-.assay-rows { display: grid; gap: 5px; margin-top: 10px; }
-.assay-rows i { font-style: normal; font-size: .82rem; display: flex; align-items: center; gap: 8px; color: var(--soft); }
-.assay-rows i::before { content: "✓"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(233,194,122,.16); color: var(--gold); font-size: .68rem; }
-.assay-foot { position: absolute; right: 22px; bottom: 16px; font: 800 .62rem/1 var(--font); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
-.assay-glare { position: absolute; inset: -50%; background: linear-gradient(115deg, transparent 40%, rgba(255,240,205,.22) 50%, transparent 60%); transform: translateX(-60%); animation: glare 6s ease-in-out 2s infinite; }
+/* ---------- Sign-in: a gold assay tag hanging on a cord, swinging gently ---------- */
+.signin-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 2.5rem; align-items: center; margin-bottom: 1.5rem; }
+.assay-stage { position: relative; perspective: 900px; padding: 46px 0 10px; }
+.tag-cord { position: absolute; left: 50%; top: -30px; width: 2px; height: 82px; background: linear-gradient(#0000, var(--brass)); }
+.assay { position: relative; overflow: hidden; display: grid; align-content: start; gap: 3px; padding: 26px 34px 34px; color: #2A1D08; transform-origin: 50% -40px;
+  clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%); border-radius: 6px;
+  background: linear-gradient(135deg, #FBE7B8 0%, #E9C27A 25%, #B9853E 50%, #EFCB85 72%, #8F6327 100%);
+  box-shadow: inset 0 0 0 3px rgba(255,236,190,.35); filter: drop-shadow(0 40px 40px rgba(0,0,0,.6));
+  animation: tag-drop 1.3s cubic-bezier(.2,1.4,.4,1) .25s both, swing 5s ease-in-out 1.6s infinite alternate; }
+.assay::before { content: ""; position: absolute; left: 50%; top: 9px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--night); box-shadow: inset 0 0 0 2px rgba(42,29,8,.6); }
+@keyframes tag-drop { from { opacity: 0; transform: translateY(-80px) rotateX(50deg); } to { opacity: 1; transform: rotateZ(-4deg); } }
+@keyframes swing { from { transform: rotateZ(-4deg) rotateY(-10deg); } to { transform: rotateZ(4deg) rotateY(10deg); } }
+.assay b { font: 900 1.3rem/1.2 var(--font); letter-spacing: .2em; text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+.assay-sub { font: 800 .66rem/1.4 var(--font); letter-spacing: .16em; text-transform: uppercase; margin-top: 10px; opacity: .8; }
+.assay-rows { display: grid; gap: 4px; margin-top: 8px; }
+.assay-rows i { font-style: normal; font-size: .82rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.assay-rows i::before { content: "✓"; display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: rgba(42,29,8,.18); font-size: .66rem; }
+.assay-foot { font: 800 .6rem/1 var(--font); letter-spacing: .14em; text-transform: uppercase; margin-top: 10px; opacity: .7; }
+.assay-glare { position: absolute; inset: -50%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.4) 50%, transparent 60%); transform: translateX(-60%); animation: glare 6s ease-in-out 2s infinite; }
 @keyframes glare { 0%, 60% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
 
 /* ---------- Working pages: titles tilt up out of depth, surfaces deal in ---------- */
@@ -210,8 +207,6 @@ html.spot-on::after { opacity: 1; }
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) scale(1.015); transition: transform .12s linear, box-shadow .4s var(--settle);
     box-shadow: 0 40px 60px -30px rgba(0,0,0,.95), 0 0 40px -12px rgba(233,194,122,.45); }
   .lit.bar { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px); transition: transform .12s linear; }
-  .stage3d.lit .plate3d { animation-play-state: running, paused; }
-  .assay-stage:hover .assay { animation-play-state: paused; transform: rotateY(-4deg) rotateX(2deg); transition: transform .6s var(--settle); }
 }
 
 /* Scroll-driven 3D entrances where the browser supports them (content is visible without them) */
@@ -226,9 +221,7 @@ html.spot-on::after { opacity: 1; }
 /* ---------- Sizes ---------- */
 @media (max-width: 1000px) {
   .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
-  .stage3d { max-width: 680px; padding-left: 2rem; }
-  .plate3d { transform: rotateY(-8deg) rotateX(4deg); }
-  @keyframes plate-float { to { transform: rotateY(-4deg) rotateX(2deg) translateY(-8px); } }
+  .stage3d { max-width: 680px; padding-left: 3.5rem; }
   .showcase { grid-template-columns: minmax(0, 1fr); }
   .signin-head { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 1.5rem; }
 }
@@ -238,17 +231,14 @@ html.spot-on::after { opacity: 1; }
   .hero-grid { padding: 0 .85rem; }
   .stage3d { display: contents; }
   .plate3d { order: -1; margin-top: .5rem; }
-  .vault-card { order: 1; }
-  .plate3d { transform: rotateY(-6deg) rotateX(3deg); }
+  .punches { margin-top: .6rem; }
+  .punches li { animation-delay: .3s !important; }
   .plate3d figcaption { display: block; border-radius: 10px; }
   .stage3d .seal { display: none; }
-  .vault-card { position: relative; right: auto; top: auto; width: auto; margin: 0 .4rem 0 1.2rem; transform: rotateY(-6deg) rotateX(3deg); }
-  @keyframes card-in { from { opacity: 0; transform: translateY(30px) rotateX(20deg); } to { opacity: 1; transform: rotateY(-6deg) rotateX(3deg); } }
-  @keyframes card-float { to { transform: rotateY(-3deg) rotateX(1deg) translateY(-6px); } }
   .pour-stage { aspect-ratio: 16 / 9; }
   .marks li { font-size: .56rem; letter-spacing: .04em; }
   .signin-head { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
-  .assay-stage { order: -1; width: 100%; max-width: 260px; margin: 0 auto; }
+  .assay-stage { order: -1; width: 100%; max-width: 250px; margin: 0 auto; }
   .assay-rows { display: none; }
   .bar3d { --w: 170px; --d: 84px; --h: 38px; }
   .ingot-stage .ingot { animation: ingot-in 1.2s var(--ease) both; }
@@ -256,9 +246,7 @@ html.spot-on::after { opacity: 1; }
 
 /* Calm mode: the vault stands still; content shows at once */
 @media (prefers-reduced-motion: reduce) {
-  .vault .dust, .vault .floor, html::after { display: none; }
-  .plate3d { transform: rotateY(-8deg) rotateX(4deg); }
-  .vault-card { transform: translateZ(90px) rotateY(-12deg) rotateX(4deg); }
+  .vault .dust, html::after { display: none; }
   .melt { transform: scaleX(.2); }
   .marks li:first-child { color: #2A1D08; }
 }
