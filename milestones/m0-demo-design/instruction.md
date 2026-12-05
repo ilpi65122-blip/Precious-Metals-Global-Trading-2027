@@ -1,3 +1,5 @@
+> **Finished job** (5 December 2026). Design review version 2 approved by the owner and saved to `main`.
+
 # Instruction: Job m0, design review of the first local demo (no code)
 
 Read this file first. You are a new Claude session. You have not seen the chat
@@ -217,5 +219,22 @@ instructions. After it returns, `git status --short -uall` must be the same as b
 Claude lists what it chose in its final message.
 
 ## Result
+- `milestones/m0-demo-design/DESIGN-REVIEW.md`, version 2: all 8 parts, the 4 named tests (26 tests in total, T1–T26),
+  each of the five steps in the sketches, the states and at least one test. Only Markdown changed; the source folder is unchanged.
+- Version 1 (4–5 Dec) was replaced at the owner's request ("be more creative ... much better on logic interconnectivity,
+  control and workflow", with Diesel Global Trading 2027 as inspiration). Version 1 is kept outside the repo in the project folder.
+- Checks: the review checker ran twice on version 1 and once on version 2; its findings were fixed. No third check ran after
+  the last fixes. The two PDFs were compared with `BLUEPRINT.md` by text extraction and a word diff instead of the two
+  source-reader helpers: identical except page headers.
+- Sources read: the source folder (byte-identical to the uploaded copy and to `C:\Users\Mire Link\Precious Metals Global Trading 2027`),
+  the course page (5 modules; slides partly), and the Diesel repo (rules, API contract, migrations, authz, decision log).
+- Done in a cloud session, not a desktop worktree; committed straight to `main` after the owner's yes.
 
 ## What was decided
+- D-1 (owner): one discussion room per request; opening it closes the request to new quotes.
+- D-2 (owner): the buyer may open a discussion on a quote with gaps; each gap is acknowledged and carried into the room agenda.
+- D-3 (owner): reuse only Diesel's stack and patterns, written fresh; no Diesel code or contract, signature, invoice, payment or fee modules.
+- The owner approved design review version 2 (5 Dec 2026, 09:10).
+- Claude's choices (assumptions A1–A19 in `decision-log.md`): synthetic names (Ardent Vale, Quillstone, Velmora, Tessaro),
+  currency SYN and Region North, synthetic prices, persona switcher, demo clock, stack as Diesel with RLS as a second layer.
+- Next job (owner's choice): m1 "Spine" from the build plan, prompt file via `/write-prompt-file`.

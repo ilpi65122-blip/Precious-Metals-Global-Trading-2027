@@ -9,7 +9,7 @@ designed and built by Claude Code in jobs, using the harness from
 |---|---|
 | `CLAUDE.md` | The harness agreement: who does what, pipeline, files, Git |
 | `Precious-Metals-Global-Trading-2027/` | The source folder, unchanged: working instructions (`CLAUDE.md`), `BLUEPRINT.md` (the master), first prompt, PDF snapshots, image |
-| `instruction.md` | The open job (now: m0, design review of the first local demo, no code) |
+| `instruction.md` | The open job, when there is one (none now; m0 is finished in `milestones/m0-demo-design/`) |
 | `milestones/` | One record folder per finished job |
 | `app/` | The demo app (from a later build job; not started) |
 | `decision-log.md` | My decisions, earlier assistant suggestions, proposals, new assumptions, open checks |
