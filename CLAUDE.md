@@ -38,7 +38,7 @@ work, when to commit) this file wins.
 | Artifact | Source of truth | Updated by | Used next by |
 |---|---|---|---|
 | Source folder (working instructions, `BLUEPRINT.md`, first prompt, PDF snapshots, image) | `Precious-Metals-Global-Trading-2027/` | Me (Claude may propose a change; I approve) | Every session |
-| Prompt file | `instruction.md` at the top of the repo = the current job (open now: none; m0 and m1 are finished, the next job is m2 when I choose it). A finished job's prompt file is in its own folder, such as `milestones/m0-demo-design/instruction.md`. | Claude, I approve | The job session (a fresh session) |
+| Prompt file | `instruction.md` at the top of the repo = the current job (open now: m2, requests and quotes; m0 and m1 are finished). A finished job's prompt file is in its own folder, such as `milestones/m0-demo-design/instruction.md`. | Claude, I approve | The job session (a fresh session) |
 | Prompt file template | `.claude/skills/write-prompt-file/formats/instruction-template.md` | Claude, I approve | Claude, to start the next job's prompt file with me |
 | Source reader helper (reads one source file, changes no files) | `.claude/agents/source-reader.md` | Claude, I approve | The job session, when the prompt file's "Agents" names it |
 | Helper prompt templates (source reader, review checker, test writer, checker) | `.claude/skills/write-prompt-file/prompts/` | Claude, I approve | The job session, to brief each helper |
