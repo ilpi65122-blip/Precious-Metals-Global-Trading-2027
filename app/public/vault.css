@@ -250,3 +250,16 @@ html.spot-on::after { opacity: 1; }
   .melt { transform: scaleX(.2); }
   .marks li:first-child { color: #2A1D08; }
 }
+
+/* ---------- Type: a stamped display face ----------
+   Headlines, case numbers, tile figures and hallmarks use Bahnschrift (the DIN-style face that ships with Windows 10
+   and 11), set slightly condensed, because it reads like characters struck into metal. No web fonts are loaded:
+   where Bahnschrift is missing, the text falls back to the system face. Body text stays in the system face. */
+:root { --display: Bahnschrift, "DIN Alternate", "DIN Condensed", "Arial Narrow", var(--font); }
+h1, h2, .hero3d h1, .ingot h1, .tile .n, .punches li, .assay b, .bar3d .top b, .roadmap li b, .orbs li b, .steps .bar::before, .brand {
+  font-family: var(--display); font-stretch: 87%; }
+h1, .hero3d h1 { font-weight: 700; letter-spacing: -.02em; }
+.hero3d h1 { font-size: clamp(2.9rem, 6.4vw, 6rem); line-height: .9; max-width: 10ch; }
+h2 { font-weight: 600; letter-spacing: -.01em; }
+.ingot h1 { letter-spacing: .01em; }
+.tile .n { font-weight: 700; }
