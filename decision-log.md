@@ -22,6 +22,7 @@ and the choice it supersedes.
 | D-3 | Me | 2026-12-05 | Reuse only Diesel's stack and patterns, written fresh; no Diesel code, contract, signature, invoice, payment or fee modules. | Build jobs | My answer in the project chat, 5 Dec 08:58 | — |
 | D-4 | Me | 2026-12-05 | Bolder look now, "like Diesel but more unique and spontaneous": dark background, motion, a richer public site. The m1 light look was "very basic". | Demo design | My answers in the project chat, 5 Dec 13:13–13:14 | A9 (light theme) |
 | D-5 | Me | 2026-12-05 | Keep building the next steps (requests, quotes, comparison, room) alongside the design work. | Build jobs | The project chat, 5 Dec 13:20 | — |
+| H-5 | Me | 2026-12-05 | m1 Spine approved: tried once on my PC ("it opened"), then, after the redesign rounds (D-4, A36, A38), "Save m1 with the new look to main, and build m2 on top and continue". | Job m1 | The project chat, 5 Dec 13:12 and 21:07 | — |
 
 Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed by the user".
 
@@ -92,4 +93,5 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | Legal effect (if any) of "Open discussion" | Me + counsel | Wording beyond the demo | `BLUEPRINT.md` ch. 4; DESIGN-REVIEW part 7 |
 | m1: revoking a member's case assignments (A28) cannot be seen until suppliers get assignments; rerun T22 and T3(b) in m2 | Claude | m2 tests | m1 test writer report |
 | m1: no CSRF token on forms (A33); needed before anything leaves localhost | Me | Any non-local use | m1 build |
-| m1: not run on Geo's Windows PC yet: `npm run demo`, PostgreSQL tests, Playwright T21 | Me | My yes on m1 | `app/tests/RESULTS.md` |
+| m1: on my Windows PC only the start ran (port 3001); `npm test`, PostgreSQL tests and Playwright T21 not run there | Me | Nothing (m1 approved); rerun when convenient | `app/tests/RESULTS.md` |
+| Port 3000 clashes with the Diesel demo on my PC; m1 started on 3001 | Me | Convenience only | My try on 5 Dec |

@@ -3,13 +3,13 @@
 SYNTHETIC DEMO: every person, organization and case is fictional. Nothing is sent, no prices, no trades.
 All commands are for **PowerShell**. Lines starting with `#` are comments; do not type them.
 
-## 0. Get the review branch
+## 0. Get the latest version
 
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git fetch
-git switch m1-spine
+git switch main
+git pull
 ```
 
 ## 1. Check Node.js (and, optionally, PostgreSQL)

@@ -38,12 +38,12 @@ work, when to commit) this file wins.
 | Artifact | Source of truth | Updated by | Used next by |
 |---|---|---|---|
 | Source folder (working instructions, `BLUEPRINT.md`, first prompt, PDF snapshots, image) | `Precious-Metals-Global-Trading-2027/` | Me (Claude may propose a change; I approve) | Every session |
-| Prompt file | `instruction.md` at the top of the repo = the current job (open now: m1, the Spine build; m0 is finished). A finished job's prompt file is in its own folder, such as `milestones/m0-demo-design/instruction.md`. | Claude, I approve | The job session (a fresh session) |
+| Prompt file | `instruction.md` at the top of the repo = the current job (open now: none; m0 and m1 are finished, the next job is m2 when I choose it). A finished job's prompt file is in its own folder, such as `milestones/m0-demo-design/instruction.md`. | Claude, I approve | The job session (a fresh session) |
 | Prompt file template | `.claude/skills/write-prompt-file/formats/instruction-template.md` | Claude, I approve | Claude, to start the next job's prompt file with me |
 | Source reader helper (reads one source file, changes no files) | `.claude/agents/source-reader.md` | Claude, I approve | The job session, when the prompt file's "Agents" names it |
 | Helper prompt templates (source reader, review checker, test writer, checker) | `.claude/skills/write-prompt-file/prompts/` | Claude, I approve | The job session, to brief each helper |
 | Design review (evidence table, sketches, permissions, states, database rules, build plan, my three decisions) | `milestones/m0-demo-design/DESIGN-REVIEW.md` on GitHub `main` | Claude | Me, to read it once and give feedback; the first build job |
-| The demo app (code, migrations, synthetic seed data, tests, Windows setup) — not started | `app/` on GitHub `main` | Claude, in a build job after my yes on the design | Me, to try it once and say yes or no |
+| The demo app (code, migrations, synthetic seed data, tests, Windows setup) — m1 Spine done | `app/` on GitHub `main` | Claude, in a build job after my yes on the design | Me, to try it once and say yes or no |
 | Job record (prompt file, README, results) | `milestones/<job>/` on GitHub `main` | Claude | Me; the next job's session |
 | Decision log (my decisions, earlier assistant suggestions, proposals, new assumptions, open checks) | `decision-log.md` | Claude writes, I decide | Every session |
 | My yes or no | The commit on `main` (I say it in the chat) | I give it, Claude records it | Claude, to merge into `main` |

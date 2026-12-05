@@ -1,3 +1,5 @@
+> **Finished job** (5 December 2026). The m1 Spine demo was tried once on the owner's Windows PC and approved; saved to `main`.
+
 # Instruction: Job m1, "Spine" (a build: the first code of the local demo)
 
 Read this file first. You are a new Claude session. You have not seen the chat
@@ -291,5 +293,34 @@ instructions. It did not build the app. After it returns, `git status --short` m
      so a fresh session can see from this file alone that the work is done. -->
 
 ## Result
+- `app/`: the m1 demo (Node.js + TypeScript, Fastify, server-rendered pages, plain SQL up/down migrations, PGlite by default,
+  PostgreSQL via `DATABASE_URL`). One workflow engine (`app/src/engine/workflow.ts`); routes never write business tables
+  (static scan: 0 direct writes outside the engine). RLS roles `pmgt_app` / `pmgt_operator` as the second layer.
+- Tests (`app/tests/RESULTS.md`): PGlite 199 / 199 passed (T5 44, T13 90, T14 9, T22 14, extra checks 38, smoke 1, T21 3);
+  PostgreSQL 16: 196 / 196 passed, T21 not run on PostgreSQL (it tests the screens). All runs in the Claude cloud session (Linux).
+- Helpers: the test writer wrote the 195 acceptance tests from the contract; its first run found one bug (clock hours given as text),
+  fixed. The checker ran twice from a fresh copy with headless Chromium (the built-in pane cannot reach a cloud session's
+  localhost), walked Task 1–8 at 1440 × 900 and 390 × 844 and T21 by hand. Round 1 found one setup problem (a second
+  `npm run demo` could damage `app/.pglite`), fixed with a port check and a lock file; round 2 found nothing blocking.
+- The owner's try on the Windows PC (5 Dec 2026): `npm install` and `npm run demo` worked, on port 3001 because the Diesel demo
+  holds port 3000; the owner wrote "it opened". The owner did not report walking steps 1–8 one by one.
+- After the owner's feedback ("the design is very basic", then "like Diesel but more unique", then "not too similar to Diesel")
+  the look was redone on the same branch: "Hallmark" (dark charcoal and gold) plus the "Vault" motion layer
+  (`app/public/vault.css`, `app/public/light.js`): turning vault dial, gold dust, framed hero picture with nothing on top,
+  hallmark punches, swinging assay tag, turning 3D bar, exploded quote, the pour. Decoration only; stops under reduced motion.
+  The default port became 3027. A third checker round (fresh clone, all nine people, both sizes) found one phone defect
+  (sideways scroll on the audit page), fixed. Final counts: PGlite 196 / 196, PostgreSQL 16 196 / 196, T21 3 / 3.
+- Untested: the new look on Windows (the owner saw screenshots and an earlier version; the Bahnschrift headline face was not
+  seen in the cloud); the tests on Windows; PostgreSQL on Windows.
+- Done in a cloud session, not a desktop worktree. Review branch `m1-spine` (f7d55c3 … 94a3482) pushed before the yes; saved to `main` after it.
 
 ## What was decided
+- The owner approved m1 on 5 Dec 2026, 21:07 ("Save m1 with the new look to main, and build m2 on top and continue"),
+  after "it opened" and "continue finishing" at 13:12–13:13 and the redesign rounds.
+- Owner decisions D-4 (bolder look) and D-5 (keep building alongside the design); assumptions A36 (Hallmark), A37 (port 3027), A38 (Vault motion).
+- New assumptions A20–A35 in `decision-log.md` (Bea Admin, `case.open`, `case.cancel`, `demo.control`, Rui/Rhea placeholder,
+  status codes 403/404, revocation ends assignments, refused reads audited, reset audit event, clock epoch, roles, session cookie,
+  libraries, ribbon wording). Open checks added for m2 (assignment revocation visible), CSRF before any non-local use, and Windows test runs.
+- Still open, not decided: pricing, commissions, legal obligations, launch jurisdictions, final roles of the eight workspaces
+  and 16 JARVIS specialists.
+- Next job (owner's choice): m2 "RFQ and quotes" from the build plan, prompt file via `/write-prompt-file`.

@@ -1,14 +1,14 @@
 # Job m1 "Spine" — results
 
-SYNTHETIC DEMO. The prompt file for this job is [`instruction.md`](../../instruction.md) at the top of the repo
-(it moves here as `milestones/m1-spine/instruction.md` after Geo's yes). Design followed:
+SYNTHETIC DEMO. The prompt file for this job, with "Result" and "What was decided": [`instruction.md`](instruction.md). Design followed:
 [`milestones/m0-demo-design/DESIGN-REVIEW.md`](../m0-demo-design/DESIGN-REVIEW.md) (v2, approved 5 Dec 2026).
 
-Status: **built and checked; waiting for Geo's try on the Windows PC.** On review branch `m1-spine`, not on `main`.
+Status: **finished.** Tried once on Geo's Windows PC on 5 Dec 2026 (it opened, on port 3001 because the Diesel demo holds 3000)
+and approved after the redesign ("Save m1 with the new look to main", 21:07). Saved to `main`.
 
 ## How to start it
 See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell:
-`git fetch`, `git switch m1-spine`, `cd app`, `npm install`, `npm run demo`, open http://localhost:3027 (moved from 3000, which the Diesel demo uses on the PC).
+`git switch main`, `git pull`, `cd app`, `npm install`, `npm run demo`, open http://localhost:3027 (moved from 3000, which the Diesel demo uses on the PC).
 
 ## Per increment: journey, permissions, data, failures, tests, rollback
 - **Journey:** public page → sign in as a synthetic person → Ana opens and cancels cases → Ben, Bo, Dev see "No cases" →
@@ -31,7 +31,7 @@ See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShel
 | `npm install` and `npm run demo` from a fresh copy; Task 1–8 walked at 1440 × 900 and 390 × 844 | yes (checker, headless Chromium; the built-in browser pane cannot reach a cloud session's localhost) |
 | Direct writes to business tables outside `workflow.apply` | 0 (static scan test + checker; seed and migrations excepted) |
 | m2–m6 not built or shown as built | yes |
-| Geo tried it on the PC and said yes | **open** |
+| Geo tried it on the PC and said yes | yes, 5 Dec 2026 (started on port 3001; the step-by-step walk was not reported) |
 
 Checker round 1 found one setup problem: a second `npm run demo` while one was running opened the PGlite folder twice and
 could damage it. Fixed: the demo now checks the port first and holds a lock on `app/.pglite`; a second start stops with a clear
@@ -44,7 +44,7 @@ message. Round 1 minor points fixed: refused `/org` and refused sign-in are now 
   sections are placeholders with no legal conclusions; JARVIS lines say "not built yet (m5)"; Rui and Rhea see a placeholder.
 - **Assumed (new, in `decision-log.md`):** A20–A35 (Bea Admin, `case.open`, `case.cancel`, `demo.control`, Rui/Rhea
   placeholder, status codes, revocation of assignments, and the others).
-- **Untested:** Windows (all of it, until Geo's try); PostgreSQL on Windows; revocation of a person's case assignments is
+- **Untested:** on Windows only the start was confirmed (`npm install`, `npm run demo` on port 3001); the tests were not run there; PostgreSQL on Windows; revocation of a person's case assignments is
   built but cannot be seen until suppliers are assigned in m2; no CSRF token (local demo only).
 - **Still open, never decided here:** pricing and any market price, commissions, legal obligations (including any effect of
   "Open discussion"), launch jurisdictions, final roles of the eight workspaces and 16 JARVIS specialists.
