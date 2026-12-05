@@ -24,6 +24,14 @@ function seal(words = 'SYNTHETIC DEMO · INVITED QUOTES · PRIVATE BY DESIGN · 
   </svg></div>`;
 }
 
+/** Decorative backdrop on every page: drifting gold light, a moving vault floor in perspective and rising gold dust.
+ *  Positions are fixed numbers (no randomness), so every render is the same. */
+const DUST = Array.from({ length: 18 }, (_, i) => {
+  const x = (i * 37 + 11) % 100, d = ((i * 7) % 11) * 0.9, t = 11 + ((i * 5) % 9), s = 2 + (i % 3);
+  return `<i style="--x:${x}%;--d:-${d.toFixed(1)}s;--t:${t}s;--s:${s}px"></i>`;
+}).join('');
+const VAULT = `<div class="vault" aria-hidden="true"><span class="vg v1"></span><span class="vg v2"></span><span class="vg v3"></span><span class="floor"></span><span class="dust">${DUST}</span></div>`;
+
 function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage?: boolean } = {}): string {
   const a = ctx.actor;
   const nav: Array<[string, string]> = [];
@@ -51,8 +59,9 @@ function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage?: bool
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E161C">
-<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css"></head>
-<body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${top}
+<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=3d1"><link rel="stylesheet" href="/static/vault.css?v=3d1">
+<script src="/static/light.js?v=3d1" defer></script></head>
+<body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${VAULT}${top}
 <main id="main" tabindex="-1" class="${opts.publicPage ? '' : 'work'}">${body}</main>
 <footer><div class="wrap"><span>Synthetic demo with fictional people, organizations and cases. No real data, prices, trades or messages.${opts.publicPage ? '' : ' Local only.'}</span>
 <span>PMGT 2027 · proposed service · legal status not reviewed</span></div></footer>
@@ -102,22 +111,34 @@ export function publicPage(ctx: PageCtx): string {
   ];
   const words = ['Invited buyers', 'Private quotes', 'Gaps never zero', 'Every step audited', 'One discussion per request', 'No orders', 'No funds', 'Synthetic data only'];
   return page('Welcome', html`
-    <section class="hero" aria-labelledby="hero-title">
-      <figure class="bg" style="margin:0">
-        <img src="/static/sunset-waterfront.png" width="1672" height="941"
-          alt="Illustration: two gold-coloured bars and a silver-coloured ingot in front of a city waterfront at sunset.">
-        <figcaption>Illustration only. Not inventory, not a supplier, not an office.</figcaption>
-      </figure>
+    <section class="hero hero3d" aria-labelledby="hero-title">
       <span class="glow g1" aria-hidden="true"></span><span class="glow g2" aria-hidden="true"></span>
-      ${seal()}
-      <div class="copy">
-        <p class="eyebrow">PMGT 2027 · wholesale bullion</p>
-        <h1 id="hero-title"><span>Bullion quotes,</span> <span class="molten">kept private.</span></h1>
-        <p class="lead">A proposed wholesale quotation service for invited bullion buyers and suppliers. Demo with synthetic data.</p>
-        <div class="actions"><a class="btn" href="/sign-in">Sign in to the demo</a><a class="btn ghost" href="/request-access">Request access</a></div>
-        <ul class="public-links" aria-label="On this page">
-          <li><a href="#how-it-works">How it works</a></li><li><a href="#eligibility">Eligibility</a></li>
-          <li><a href="#service-boundaries">Service boundaries</a></li><li><a href="#contact">Contact</a></li></ul>
+      <div class="hero-grid">
+        <div class="copy">
+          <p class="eyebrow">PMGT 2027 · wholesale bullion</p>
+          <h1 id="hero-title"><span>Bullion quotes,</span> <span class="molten">kept private.</span></h1>
+          <p class="lead">A proposed wholesale quotation service for invited bullion buyers and suppliers. Demo with synthetic data.</p>
+          <div class="actions"><a class="btn" href="/sign-in">Sign in to the demo</a><a class="btn ghost" href="/request-access">Request access</a></div>
+          <ul class="public-links" aria-label="On this page">
+            <li><a href="#how-it-works">How it works</a></li><li><a href="#eligibility">Eligibility</a></li>
+            <li><a href="#service-boundaries">Service boundaries</a></li><li><a href="#contact">Contact</a></li></ul>
+        </div>
+        <div class="stage3d">
+          <figure class="plate3d">
+            <img src="/static/sunset-waterfront.png" width="1672" height="941"
+              alt="Illustration: two gold-coloured bars and a silver-coloured ingot in front of a city waterfront at sunset.">
+            <figcaption>Illustration only. Not inventory, not a supplier, not an office.</figcaption>
+          </figure>
+          ${seal()}
+          <figure class="vault-card" aria-label="Sample case with synthetic data">
+            <div class="vc-top"><span>PMGT-2027-001</span><span class="vc-live"><i></i>SAMPLE</span></div>
+            <ol class="vc-steps">
+              <li>Case opened · Draft</li><li>Request issued to 2 suppliers</li>
+              <li>Private quote received</li><li class="warn">Gap: freight not given</li><li class="ok">Ready to compare</li></ol>
+            <div class="vc-bar" aria-hidden="true">${Array.from({ length: 10 }, () => new Safe('<i></i>'))}</div>
+            <figcaption class="vc-foot"><b>1,000.000 g · 999.0 ‰</b><span>Synthetic lot · no prices shown</span></figcaption>
+          </figure>
+        </div>
       </div>
     </section>
     <div class="marquee" aria-hidden="true"><div class="track">${[...words, ...words].map((w) => html`<span>${w}</span>`)}</div></div>
@@ -127,6 +148,31 @@ export function publicPage(ctx: PageCtx): string {
       <h2 id="h-how">From one request to one private discussion.</h2>
       <p class="lede">Five steps, one case. Each step is built in its own stage of this demo; the label on each bar says where it stands today.</p>
       <ol class="steps">${steps.map(([t, d, k, l]) => html`<li class="bar reveal"><h3>${t}</h3><p>${d}</p><span class="chip ${k}">${l}</span></li>`)}</ol>
+    </div></section>
+
+    <section class="section" aria-labelledby="h-motion"><div class="wrap">
+      <p class="eyebrow">The vault, in motion</p>
+      <h2 id="h-motion">One bar, one quote, one case.</h2>
+      <p class="lede">Three moving pictures of what the demo is about. Everything in them is a sample with synthetic labels: no prices, no stock, no real supplier.</p>
+      <div class="showcase">
+        <figure class="show"><div class="show-stage bar-stage" aria-hidden="true">
+            <div class="bar3d"><span class="f top"><b>PMGT</b><small>1,000 g · 999.0</small><small>SYNTHETIC</small></span>
+              <span class="f front"></span><span class="f back"></span><span class="f left"></span><span class="f right"></span><span class="f bottom"></span></div>
+            <span class="bar-shadow"></span></div>
+          <figcaption><b>The bar in the round.</b> A sample bar turns under the vault light. The stamp says what every lot in the demo is: synthetic.</figcaption></figure>
+        <figure class="show"><div class="show-stage layer-stage" aria-hidden="true">
+            <div class="layers">
+              <span class="layer l1"><b>Audit event</b><small>who · what · when</small></span>
+              <span class="layer l2"><b>Gaps</b><small>freight · insurance · tax</small></span>
+              <span class="layer l3"><b>Delivery</b><small>region · window</small></span>
+              <span class="layer l4"><b>Lot</b><small>mass · fineness</small></span>
+            </div></div>
+          <figcaption><b>One quote, taken apart.</b> The layers of a private quote lift away and settle again. Labels only, no values.</figcaption></figure>
+        <figure class="show wide"><div class="show-stage pour-stage" aria-hidden="true">
+            <div class="mould"><span class="melt"></span>
+              <ol class="marks"><li>Open case</li><li>Request</li><li>Private quotes</li><li>Compare</li><li>Discussion</li></ol></div></div>
+          <figcaption><b>The pour.</b> A case fills step by step, like a mould. In the demo only the first step is built so far (m1).</figcaption></figure>
+      </div>
     </div></section>
 
     <section class="section" aria-labelledby="h-private"><div class="wrap">
@@ -197,9 +243,14 @@ export function signInPage(ctx: PageCtx, people: any[], ended: boolean): string 
   const groups = new Map<string, any[]>();
   for (const p of people) { const k = `${p.letter}|${p.org_name}`; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(p); }
   return page('Sign in', html`<div class="wrap" style="padding:2.5rem 1.25rem 3rem">
+    <div class="signin-head"><div>
     <p class="eyebrow">Sign in</p><h1>Who are you today?</h1>
     ${ended ? html`<div class="alert" role="alert" data-testid="ended">Your access has ended.</div>` : ''}
-    <p class="lede">No passwords: this is a synthetic demo. Pick a person; their organization becomes the active organization.</p>
+    <p class="lede">No passwords: this is a synthetic demo. Pick a person; their organization becomes the active organization.</p></div>
+    <div class="assay-stage" aria-hidden="true"><div class="assay"><div class="assay-face">
+      <span class="assay-chip"></span><span class="assay-sub">Assay pass · synthetic</span><b>PMGT 2027</b>
+      <span class="assay-rows"><i>No password</i><i>One active organization</i><i>Every step audited</i></span>
+      <span class="assay-foot">Demo · not a credential</span></div><span class="assay-glare"></span></div></div></div>
     <form method="post" action="/sign-in">
       ${[...groups.entries()].map(([k, ps]) => { const [letter, name] = k.split('|'); return html`<section class="org-group" aria-label="${name} (${letter})">
         <h2><span class="crest ${letter}" aria-hidden="true">${letter}</span>${name} (${letter})</h2>
@@ -273,11 +324,11 @@ export function casePage(ctx: PageCtx, c: CaseView, can: { cancel: boolean }, ti
   const ended = !LIFECYCLE.includes(c.status);
   const idx = LIFECYCLE.indexOf(c.status);
   return page(c.id, html`
-    <section class="ingot" aria-labelledby="case-title"><p class="over">Case · ${c.buyerOrg ?? ''}</p>
-      <h1 id="case-title">${c.id}</h1><p class="stamp">${c.status} · version ${c.version} · opened ${when(ctx, c.createdAt)} by ${c.openedBy ?? '—'}</p></section>
+    <div class="ingot-stage"><section class="ingot" aria-labelledby="case-title"><p class="over">Case · ${c.buyerOrg ?? ''}</p>
+      <h1 id="case-title">${c.id}</h1><p class="stamp">${c.status} · version ${c.version} · opened ${when(ctx, c.createdAt)} by ${c.openedBy ?? '—'}</p></section></div>
     ${ribbon(c)}
     ${message ? html`<div class="alert" role="alert">${message}</div>` : ''}
-    <ol class="rail" aria-label="Case lifecycle">${LIFECYCLE.map((s, i) => html`<li class="${i === idx ? 'now' : ''}" ${i === idx ? new Safe('aria-current="step"') : ''}>${s}<small>${i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm2–m3' : 'm4'}</small></li>`)}</ol>
+    <ol class="rail" aria-label="Case lifecycle">${LIFECYCLE.map((s, i) => html`<li class="${i === idx ? 'now' : i < idx ? 'done' : ''}" ${i === idx ? new Safe('aria-current="step"') : ''}>${s}<small>${i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm2–m3' : 'm4'}</small></li>`)}</ol>
     ${ended ? html`<p class="info">This case is ${c.status.toLowerCase()}: final, no further steps.</p>` : ''}
     <div class="grid cols-2">
       <div>

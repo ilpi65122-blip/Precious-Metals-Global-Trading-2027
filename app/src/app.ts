@@ -16,7 +16,7 @@ import * as views from './web/views.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const COOKIE = 'pmgt_session';
-const STATIC: Record<string, string> = { 'app.css': 'text/css; charset=utf-8', 'sunset-waterfront.png': 'image/png' };
+const STATIC: Record<string, string> = { 'app.css': 'text/css; charset=utf-8', 'vault.css': 'text/css; charset=utf-8', 'light.js': 'text/javascript; charset=utf-8', 'sunset-waterfront.png': 'image/png' };
 
 declare module 'fastify' {
   interface FastifyRequest { actor: Actor | null; sessionState: 'none' | 'active' | 'ended' }

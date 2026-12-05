@@ -1,0 +1,264 @@
+/* PMGT 2027 · SYNTHETIC DEMO · "Vault" motion layer, loaded after app.css (owner, 5 Dec 2026: "look at the animation
+   of the Diesel site, do the same thing adapted to rare metals; make it 3D, dynamic and spontaneous").
+   Same ideas as Diesel's motion (light field, perspective floor, floating 3D stage, scroll-driven entrances,
+   pointer light), written fresh for metals: gold light, a vault floor, gold dust, a turning bar, a pour.
+   Decoration only. Everything that moves stops under prefers-reduced-motion (bottom of this file and app.css). */
+
+:root { --settle: cubic-bezier(.2,.7,.1,1); }
+body { isolation: isolate; background: var(--night); }
+body::before { z-index: 0; }
+
+/* ---------- The vault: fixed light field, moving floor, rising gold dust ---------- */
+.vault { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.vault .vg { position: absolute; border-radius: 50%; filter: blur(60px); }
+.vault .v1 { width: 52vw; height: 52vw; left: -16vw; top: -22vw; background: radial-gradient(closest-side, rgba(233,194,122,.26), transparent); animation: vdrift1 26s ease-in-out infinite alternate; }
+.vault .v2 { width: 40vw; height: 40vw; right: -12vw; top: 18vh; background: radial-gradient(closest-side, rgba(217,150,122,.16), transparent); animation: vdrift2 31s ease-in-out infinite alternate; }
+.vault .v3 { width: 46vw; height: 30vw; left: 28vw; bottom: -12vw; background: radial-gradient(closest-side, rgba(200,208,214,.10), transparent); animation: vdrift1 37s ease-in-out -9s infinite alternate-reverse; }
+@keyframes vdrift1 { to { transform: translate3d(9vw, 7vh, 0) scale(1.12); } }
+@keyframes vdrift2 { to { transform: translate3d(-7vw, 9vh, 0) scale(.88); } }
+.vault .floor { position: absolute; left: -50%; right: -50%; bottom: -14vh; height: 62vh; transform-origin: 50% 100%; transform: perspective(520px) rotateX(72deg);
+  background-image: linear-gradient(rgba(233,194,122,.13) 1px, transparent 1px), linear-gradient(90deg, rgba(233,194,122,.13) 1px, transparent 1px);
+  background-size: 72px 72px; -webkit-mask-image: linear-gradient(0deg, #000 10%, transparent 85%); mask-image: linear-gradient(0deg, #000 10%, transparent 85%);
+  animation: vfloor 8s linear infinite; }
+@keyframes vfloor { to { background-position: 0 72px, 0 0; } }
+.vault .dust i { position: absolute; left: var(--x); bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: radial-gradient(circle, #FFF1CC, var(--gold) 55%, transparent 70%); box-shadow: 0 0 8px rgba(247,223,168,.8); opacity: 0;
+  animation: dust var(--t) linear var(--d) infinite; }
+@keyframes dust { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 10% { opacity: .9; } 50% { transform: translate3d(3vw, -55vh, 0); }
+  85% { opacity: .5; } 100% { opacity: 0; transform: translate3d(-2vw, -105vh, 0); } }
+
+/* Pointer light across the vault (light.js sets --mx/--my; without it nothing shows) */
+html::after { content: ""; position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0; transition: opacity .5s;
+  background: radial-gradient(560px circle at var(--mx, -999px) var(--my, -999px), rgba(247,223,168,.13), rgba(170,120,52,.06) 45%, transparent 70%); mix-blend-mode: screen; }
+html.spot-on::after { opacity: 1; }
+
+/* ---------- Public hero: copy beside a floating 3D stage ---------- */
+.hero3d { position: relative; isolation: isolate; overflow: hidden; padding: 4.5rem 0 3.5rem; }
+.hero3d .glow { position: absolute; z-index: -1; border-radius: 50%; filter: blur(70px); pointer-events: none; }
+.hero3d .g1 { width: 44vw; height: 44vw; left: -14vw; top: -18vw; background: radial-gradient(closest-side, rgba(233,194,122,.40), transparent); animation: vdrift1 18s ease-in-out infinite alternate; }
+.hero3d .g2 { width: 32vw; height: 32vw; right: 4vw; bottom: -14vw; background: radial-gradient(closest-side, rgba(217,150,122,.30), transparent); animation: vdrift2 22s ease-in-out infinite alternate; }
+.hero-grid { max-width: 1240px; margin: 0 auto; padding: 0 1.25rem; display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 2.5rem; align-items: center; }
+.hero3d .copy { padding: 0; }
+.hero3d h1 { font: 800 clamp(2.6rem, 5.6vw, 5.2rem)/.92 var(--font); letter-spacing: -.045em; margin: 0 0 1.2rem; max-width: 11ch; perspective: 700px; }
+.hero3d h1 span { display: block; transform-origin: 50% 100%; animation: title3d 1.3s var(--ease) both; }
+.hero3d h1 .molten { background: linear-gradient(100deg, var(--gold-hi), var(--gold) 30%, var(--rose) 55%, var(--gold-hi) 80%); background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: title3d 1.3s var(--ease) .18s both, molten 7s ease-in-out 1.5s infinite alternate; }
+@keyframes title3d { from { opacity: 0; transform: translateY(46px) rotateX(-70deg); filter: blur(14px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes molten { to { background-position: 100% 0; } }
+.hero3d .lead { font-size: clamp(1.1rem, 1.5vw, 1.3rem); color: var(--soft); max-width: 40ch; animation: rise 1s var(--ease) .35s both; }
+.hero3d .actions { animation: rise 1s var(--ease) .5s both; margin-top: 1.4rem; }
+
+.stage3d { position: relative; perspective: 1300px; perspective-origin: 30% 40%; padding: 1.5rem 0 2.5rem; animation: rise 1.2s var(--ease) .2s both; }
+.plate3d { margin: 0; position: relative; transform-style: preserve-3d; transform: rotateY(-16deg) rotateX(7deg); transform-origin: 40% 50%;
+  animation: plate-in 1.6s var(--ease) .15s both, plate-float 9s ease-in-out 1.75s infinite alternate; }
+.plate3d img { display: block; width: 100%; height: auto; aspect-ratio: 1672 / 941; object-fit: cover; border-radius: 20px;
+  box-shadow: 0 60px 100px -40px rgba(0,0,0,.95), 0 0 0 1px rgba(247,223,168,.18), -40px 10px 90px -40px rgba(233,194,122,.55); }
+.plate3d::after { content: ""; position: absolute; inset: 0; border-radius: 20px; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,240,205,.28) 48%, transparent 60%); background-size: 250% 100%; background-position: 120% 0; animation: plate-glint 7s ease-in-out 2.5s infinite; }
+@keyframes plate-in { from { opacity: 0; transform: translate3d(60px, 40px, -260px) rotateY(-48deg) rotateX(22deg); filter: blur(10px); } to { opacity: 1; transform: rotateY(-16deg) rotateX(7deg); filter: none; } }
+@keyframes plate-float { to { transform: rotateY(-9deg) rotateX(3deg) translateY(-12px); } }
+@keyframes plate-glint { 0%, 55% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+.plate3d figcaption { margin-top: .7rem; font-size: .85rem; color: var(--ivory); display: inline-block; background: rgba(14,22,28,.85); padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--line); }
+.stage3d .seal { position: absolute; left: -46px; top: -8px; width: 128px; height: 128px; z-index: 3; filter: drop-shadow(0 18px 24px rgba(0,0,0,.6));
+  animation: rise 1.2s var(--ease) .9s both, seal-bob 6s ease-in-out 2s infinite alternate; }
+@keyframes seal-bob { to { transform: translateY(-10px) rotate(-6deg); } }
+
+/* The glass case card floating in front of the plate */
+.vault-card { position: absolute; right: -10px; top: 9%; z-index: 4; width: min(290px, 52%); margin: 0; padding: 14px; border-radius: 20px; color: var(--ivory);
+  background: linear-gradient(160deg, rgba(46,40,30,.80), rgba(14,22,28,.86)); border: 1px solid rgba(247,223,168,.28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 34px 60px -22px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.12), 0 0 40px -16px rgba(233,194,122,.6);
+  transform: translateZ(90px) rotateY(-12deg) rotateX(4deg); animation: card-in 1.3s var(--ease) 1s both, card-float 7s ease-in-out 2.3s infinite alternate; }
+@keyframes card-in { from { opacity: 0; transform: translate3d(50px, 50px, 0) rotateY(-36deg) rotateX(20deg); filter: blur(8px); } to { opacity: 1; transform: translateZ(90px) rotateY(-12deg) rotateX(4deg); filter: none; } }
+@keyframes card-float { to { transform: translateZ(90px) rotateY(-7deg) rotateX(2deg) translateY(-14px); } }
+.vc-top { display: flex; justify-content: space-between; align-items: center; font: 800 .78rem/1 var(--font); letter-spacing: .06em; margin-bottom: 10px; }
+.vc-top span:first-child { background: rgba(233,194,122,.14); color: var(--gold-hi); padding: 5px 10px; border-radius: 999px; }
+.vc-live { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); font: 800 .66rem/1 var(--font); letter-spacing: .16em; }
+.vc-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); animation: vc-ping 1.8s ease-out infinite; }
+@keyframes vc-ping { 0% { box-shadow: 0 0 0 0 rgba(233,194,122,.7); } 70%, 100% { box-shadow: 0 0 0 8px rgba(233,194,122,0); } }
+.vc-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: .84rem; }
+.vc-steps li { padding: 7px 10px; border-radius: 10px; background: rgba(250,248,243,.06); animation: rise .7s var(--ease) both; }
+.vc-steps li:nth-child(1) { animation-delay: 1.6s; } .vc-steps li:nth-child(2) { animation-delay: 2s; } .vc-steps li:nth-child(3) { animation-delay: 2.4s; }
+.vc-steps li:nth-child(4) { animation-delay: 2.8s; } .vc-steps li:nth-child(5) { animation-delay: 3.2s; }
+.vc-steps li.warn { color: #F5C2AE; background: rgba(217,150,122,.12); }
+.vc-steps li.ok { color: var(--night); background: linear-gradient(90deg, var(--gold-hi), var(--gold)); font-weight: 800; }
+.vc-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-bottom: 10px; }
+.vc-bar i { height: 3px; border-radius: 2px; background: rgba(250,248,243,.14); }
+.vc-bar i:nth-child(-n+4) { background: var(--gold); transform-origin: left; animation: seg .45s var(--ease) both; }
+.vc-bar i:nth-child(1) { animation-delay: 1.7s; } .vc-bar i:nth-child(2) { animation-delay: 2.1s; } .vc-bar i:nth-child(3) { animation-delay: 2.5s; } .vc-bar i:nth-child(4) { animation-delay: 2.9s; }
+@keyframes seg { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.vc-foot { margin: 0; } .vc-foot b { display: block; font-size: .95rem; } .vc-foot span { font-size: .78rem; color: var(--muted); }
+
+/* ---------- Showcase: the turning bar, the exploded quote, the pour ---------- */
+.showcase { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; }
+.show { margin: 0; display: grid; gap: .7rem; align-content: start; }
+.show.wide { grid-column: 1 / -1; }
+.show figcaption { color: var(--soft); font-size: .95rem; } .show figcaption b { color: var(--ivory); }
+.show-stage { position: relative; overflow: hidden; isolation: isolate; border-radius: 22px; aspect-ratio: 16 / 10; border: 1px solid var(--line-2);
+  background: radial-gradient(70% 60% at 50% 0%, rgba(233,194,122,.22), transparent 65%), radial-gradient(90% 70% at 50% 110%, rgba(217,150,122,.14), transparent 60%), linear-gradient(180deg, #1B2730, #0C1318);
+  box-shadow: 0 40px 70px -36px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.06); }
+.show-stage::before { content: ""; position: absolute; left: -30%; right: -30%; bottom: -18%; height: 60%; z-index: -1; transform: perspective(380px) rotateX(70deg);
+  background-image: linear-gradient(rgba(233,194,122,.16) 1px, transparent 1px), linear-gradient(90deg, rgba(233,194,122,.16) 1px, transparent 1px); background-size: 40px 40px;
+  -webkit-mask-image: linear-gradient(0deg, #000, transparent 90%); mask-image: linear-gradient(0deg, #000, transparent 90%); animation: vfloor 6s linear infinite; }
+
+/* 1 The bar in the round: a CSS 3D ingot turning under the light */
+.bar-stage { display: grid; place-items: center; perspective: 900px; }
+.bar3d { --w: 210px; --d: 104px; --h: 46px; position: relative; width: var(--w); height: var(--d); transform-style: preserve-3d; animation: bar-turn 14s linear infinite; }
+@keyframes bar-turn { from { transform: rotateX(62deg) rotateZ(0deg); } to { transform: rotateX(62deg) rotateZ(360deg); } }
+.bar3d .f { position: absolute; backface-visibility: visible; }
+.bar3d .top, .bar3d .bottom { width: var(--w); height: var(--d); left: 0; top: 0; border-radius: 6px; }
+.bar3d .top { transform: translateZ(var(--h)); display: grid; place-content: center; text-align: center; gap: 2px; color: #3B2A0E;
+  background: linear-gradient(135deg, #FBE7B8 0%, #E9C27A 30%, #C08E44 55%, #F0CE8A 75%, #A9772F 100%); box-shadow: inset 0 0 0 6px rgba(255,236,190,.35), inset 0 0 0 7px rgba(90,60,20,.4); }
+.bar3d .top b { font: 900 1.25rem/1 var(--font); letter-spacing: .2em; }
+.bar3d .top small { font: 800 .6rem/1.2 var(--font); letter-spacing: .18em; }
+.bar3d .bottom { background: #5B3E16; }
+.bar3d .front, .bar3d .back { width: var(--w); height: var(--h); left: 0; top: 0; background: linear-gradient(180deg, #E3B76A, #8F6327); }
+.bar3d .front { transform-origin: 0 0; transform: translateY(var(--d)) rotateX(90deg) translateZ(0); }
+.bar3d .back { transform-origin: 0 0; transform: rotateX(90deg); background: linear-gradient(180deg, #C99A4E, #6E4A1A); }
+.bar3d .left, .bar3d .right { width: var(--h); height: var(--d); top: 0; background: linear-gradient(90deg, #7A5420, #D7A85C); }
+.bar3d .left { left: 0; transform-origin: 0 0; transform: rotateY(-90deg); }
+.bar3d .right { left: var(--w); transform-origin: 0 0; transform: rotateY(-90deg); background: linear-gradient(90deg, #A9772F, #F1D08E); }
+.bar3d::after { content: ""; position: absolute; inset: 0; transform: translateZ(calc(var(--h) + 1px)); border-radius: 6px; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%); background-size: 260% 100%; animation: plate-glint 4.5s ease-in-out infinite; }
+.bar-shadow { position: absolute; left: 50%; top: 64%; width: 240px; height: 60px; margin-left: -120px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.65), transparent); z-index: -1; filter: blur(6px); }
+
+/* 2 One quote, taken apart: four ingot-shaped layers lift along Z and settle again */
+.layer-stage { display: grid; place-items: center; perspective: 1000px; }
+.layers { position: relative; width: min(250px, 66%); height: 120px; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-38deg); }
+.layer { position: absolute; inset: 0; display: grid; align-content: center; padding: 0 22px; border-radius: 10px; transform-style: preserve-3d;
+  clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); color: #2A1D08; box-shadow: 0 0 0 1px rgba(255,255,255,.2) inset;
+  animation: explode 7s cubic-bezier(.65,0,.35,1) infinite; }
+.layer b { font: 800 .95rem/1.1 var(--font); letter-spacing: .02em; } .layer small { font: 700 .7rem/1.3 var(--font); letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.layer.l4 { --z: 0px;   background: linear-gradient(135deg, #F7DFA8, #C99A4E); }
+.layer.l3 { --z: 46px;  background: linear-gradient(135deg, #EEF2F4, #A9B4BC); }
+.layer.l2 { --z: 92px;  background: linear-gradient(135deg, #F6C9B4, #C97D60); }
+.layer.l1 { --z: 138px; background: linear-gradient(135deg, #FFF4DB, #E9C27A); }
+@keyframes explode { 0%, 12% { transform: translateZ(calc(var(--z) * .12)); } 45%, 70% { transform: translateZ(var(--z)); box-shadow: 0 30px 40px -10px rgba(0,0,0,.5); } 100% { transform: translateZ(calc(var(--z) * .12)); } }
+
+/* 3 The pour: a long mould fills with molten gold; each step lights as the metal reaches it */
+.pour-stage { aspect-ratio: 32 / 9; display: grid; place-items: center; padding: 0 5%; }
+.mould { position: relative; width: 100%; height: 86px; border-radius: 14px; overflow: hidden; transform: perspective(700px) rotateX(24deg);
+  background: linear-gradient(180deg, #0A0F13, #1B252C); box-shadow: inset 0 8px 18px rgba(0,0,0,.8), inset 0 0 0 1px rgba(233,194,122,.25), 0 30px 40px -24px rgba(0,0,0,.9);
+  clip-path: polygon(1.5% 0, 98.5% 0, 100% 100%, 0 100%); }
+.melt { position: absolute; inset: 0 auto 0 0; width: 100%; transform-origin: left; transform: scaleX(.2);
+  background: linear-gradient(90deg, #8F6327, #E9C27A 30%, #FFF1CC 48%, #E3B76A 60%, #D9967A 82%, #F7DFA8); background-size: 200% 100%;
+  box-shadow: 0 0 30px rgba(247,223,168,.6); animation: pour 9s cubic-bezier(.45,0,.2,1) infinite, molten 2.4s linear infinite alternate; }
+@keyframes pour { 0% { transform: scaleX(0); opacity: 1; } 75% { transform: scaleX(1); opacity: 1; } 92% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.marks { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
+.marks li { display: grid; place-items: center; font: 800 clamp(.62rem, 1.1vw, .85rem)/1.1 var(--font); letter-spacing: .1em; text-transform: uppercase; text-align: center;
+  color: rgba(250,248,243,.4); border-right: 1px dashed rgba(233,194,122,.25); animation: mark-lit 9s linear infinite; }
+.marks li:last-child { border-right: 0; }
+.marks li:nth-child(1) { animation-delay: 0s; } .marks li:nth-child(2) { animation-delay: 1.35s; } .marks li:nth-child(3) { animation-delay: 2.7s; }
+.marks li:nth-child(4) { animation-delay: 4.05s; } .marks li:nth-child(5) { animation-delay: 5.4s; }
+@keyframes mark-lit { 0%, 8% { color: rgba(250,248,243,.4); text-shadow: none; } 14%, 80% { color: #2A1D08; text-shadow: 0 1px 0 rgba(255,255,255,.5); } 100% { color: rgba(250,248,243,.4); } }
+
+/* ---------- Sign-in: a floating 3D assay pass beside the heading ---------- */
+.signin-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 2.5rem; align-items: center; margin-bottom: 1.5rem; }
+.assay-stage { perspective: 1100px; padding: 10px 0; }
+.assay { position: relative; aspect-ratio: 1.586; border-radius: 22px; overflow: hidden; transform-style: preserve-3d; transform: rotateY(-22deg) rotateX(12deg) rotateZ(-3deg);
+  background: linear-gradient(135deg, #3B2C14 0%, #1E2C35 46%, #0E161C 100%); border: 1px solid rgba(247,223,168,.35);
+  box-shadow: 0 60px 90px -40px rgba(0,0,0,.95), -30px 30px 80px -40px rgba(233,194,122,.6), inset 0 1px 0 rgba(255,255,255,.18);
+  animation: pass-in 1.4s var(--ease) .25s both, pass-float 8s ease-in-out 1.65s infinite alternate; }
+@keyframes pass-in { from { opacity: 0; transform: translate3d(80px, 60px, -200px) rotateY(-64deg) rotateX(30deg); filter: blur(10px); } to { opacity: 1; transform: rotateY(-22deg) rotateX(12deg) rotateZ(-3deg); filter: none; } }
+@keyframes pass-float { to { transform: rotateY(-12deg) rotateX(6deg) rotateZ(-1deg) translateY(-14px); } }
+.assay-face { position: absolute; inset: 0; padding: 22px 24px; display: grid; align-content: start; gap: 4px; color: var(--ivory); }
+.assay-face b { font: 800 1.15rem/1.2 var(--font); letter-spacing: .16em; margin-top: 12px; }
+.assay-sub { color: var(--gold); font: 800 .68rem/1.4 var(--font); letter-spacing: .14em; text-transform: uppercase; margin-top: 12px; }
+.assay-chip { width: 58px; height: 30px; clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); border-radius: 4px;
+  background: linear-gradient(135deg, #FBE7B8, #C08E44 55%, #F0CE8A); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+.assay-rows { display: grid; gap: 5px; margin-top: 10px; }
+.assay-rows i { font-style: normal; font-size: .82rem; display: flex; align-items: center; gap: 8px; color: var(--soft); }
+.assay-rows i::before { content: "✓"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(233,194,122,.16); color: var(--gold); font-size: .68rem; }
+.assay-foot { position: absolute; right: 22px; bottom: 16px; font: 800 .62rem/1 var(--font); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.assay-glare { position: absolute; inset: -50%; background: linear-gradient(115deg, transparent 40%, rgba(255,240,205,.22) 50%, transparent 60%); transform: translateX(-60%); animation: glare 6s ease-in-out 2s infinite; }
+@keyframes glare { 0%, 60% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+
+/* ---------- Working pages: titles tilt up out of depth, surfaces deal in ---------- */
+.pagehead { transform-origin: 50% 0; animation: deal-in 1.1s var(--ease) both; }
+.pagehead h1 { perspective: 600px; animation: title3d 1.1s var(--ease) .12s both; }
+.pagehead .lede, .pagehead .actions { animation: rise .9s var(--ease) .3s both; }
+.pagehead::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(115deg, transparent 35%, rgba(247,223,168,.12) 50%, transparent 65%); background-size: 260% 100%; background-position: 120% 0; animation: plate-glint 9s ease-in-out 1.5s infinite; }
+@keyframes deal-in { from { opacity: 0; transform: perspective(1200px) translate3d(0, 50px, -120px) rotateX(18deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+.tiles .tile { animation: deal-in .9s var(--ease) backwards; }
+.tiles .tile:nth-child(1) { animation-delay: .2s; } .tiles .tile:nth-child(2) { animation-delay: .3s; } .tiles .tile:nth-child(3) { animation-delay: .4s; } .tiles .tile:nth-child(4) { animation-delay: .5s; }
+.tile .n { background: linear-gradient(180deg, #FFF6E0, var(--gold) 70%, var(--brass)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Case page: the ingot head hangs in 3D and catches the light; the lifecycle rail pours forward */
+.ingot-stage { perspective: 1100px; margin: 0 0 1rem; }
+.ingot-stage .ingot { margin: 0; transform-origin: 50% 100%; animation: ingot-in 1.2s var(--ease) both, ingot-float 8s ease-in-out 1.2s infinite alternate; }
+@keyframes ingot-in { from { opacity: 0; transform: rotateX(40deg) translateY(30px) scale(.96); filter: blur(8px); } to { opacity: 1; transform: rotateX(6deg); filter: none; } }
+@keyframes ingot-float { from { transform: rotateX(6deg); } to { transform: rotateX(2deg) rotateY(-1.5deg) translateY(-4px); } }
+.ribbon { animation: rise .8s var(--ease) .35s both; }
+.rail li { animation: rise .6s var(--ease) both; }
+.rail li:nth-child(1) { animation-delay: .3s; } .rail li:nth-child(2) { animation-delay: .38s; } .rail li:nth-child(3) { animation-delay: .46s; } .rail li:nth-child(4) { animation-delay: .54s; } .rail li:nth-child(5) { animation-delay: .62s; }
+.rail li.done { color: var(--soft); }
+.rail li.done::after { background: var(--brass); border-color: var(--gold); }
+.rail li.done::before, .rail li.now::before { background: linear-gradient(90deg, var(--brass), var(--gold-hi), var(--brass)); background-size: 200% 100%; animation: flow 3s linear infinite; }
+.rail li.now::before { right: 50%; }
+@keyframes flow { to { background-position: -200% 0; } }
+
+/* Every surface: lifted in depth; under the pointer it leans toward it and catches the light (light.js) */
+:is(.card, .tile, .bar, .feature, .ws, .roadmap li, .orbs li, .table-wrap) {
+  box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 30px 50px -32px rgba(0,0,0,.95), 0 0 0 1px rgba(233,194,122,.04); }
+.lit:is(.card, .tile, .bar, .feature, .ws, .roadmap li, .orbs li, .table-wrap, .persona-list button) {
+  border-color: rgba(233,194,122,.55);
+  background-image: radial-gradient(340px circle at var(--sx, 50%) var(--sy, 50%), rgba(247,223,168,.14), transparent 65%), linear-gradient(180deg, var(--panel-2), var(--panel)); }
+.lit.bar { background-image: radial-gradient(340px circle at var(--sx, 50%) var(--sy, 50%), rgba(247,223,168,.22), transparent 65%), linear-gradient(165deg, rgba(233,194,122,.16), rgba(250,248,243,.03) 60%); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.card:not(form):not(:has(form, table)), .tile, .feature, .ws, .roadmap li, .orbs li, .persona-list button) { transition: transform .35s var(--settle), box-shadow .4s var(--settle), border-color .2s; }
+  .lit:is(.card:not(form):not(:has(form, table)), .tile, .feature, .ws, .roadmap li, .orbs li, .persona-list button) {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) scale(1.015); transition: transform .12s linear, box-shadow .4s var(--settle);
+    box-shadow: 0 40px 60px -30px rgba(0,0,0,.95), 0 0 40px -12px rgba(233,194,122,.45); }
+  .lit.bar { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px); transition: transform .12s linear; }
+  .stage3d.lit .plate3d { animation-play-state: running, paused; }
+  .assay-stage:hover .assay { animation-play-state: paused; transform: rotateY(-4deg) rotateX(2deg); transition: transform .6s var(--settle); }
+}
+
+/* Scroll-driven 3D entrances where the browser supports them (content is visible without them) */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal, .show, .section .wrap > h2, main.work .grid > * > .card, main.work .table-wrap {
+      animation: scroll3d linear backwards; animation-timeline: view(); animation-range: entry 0% entry 75%; }
+    @keyframes scroll3d { from { opacity: 0; transform: perspective(1000px) translateY(60px) rotateX(16deg) scale(.96); } to { opacity: 1; transform: none; } }
+  }
+}
+
+/* ---------- Sizes ---------- */
+@media (max-width: 1000px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .stage3d { max-width: 680px; padding-left: 2rem; }
+  .plate3d { transform: rotateY(-8deg) rotateX(4deg); }
+  @keyframes plate-float { to { transform: rotateY(-4deg) rotateX(2deg) translateY(-8px); } }
+  .showcase { grid-template-columns: minmax(0, 1fr); }
+  .signin-head { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 1.5rem; }
+}
+@media (max-width: 640px) {
+  /* Phone: image first, card and copy below; nothing wider than the screen */
+  .hero3d { padding: 1rem 0 2rem; }
+  .hero-grid { padding: 0 .85rem; }
+  .stage3d { display: contents; }
+  .plate3d { order: -1; margin-top: .5rem; }
+  .vault-card { order: 1; }
+  .plate3d { transform: rotateY(-6deg) rotateX(3deg); }
+  .plate3d figcaption { display: block; border-radius: 10px; }
+  .stage3d .seal { display: none; }
+  .vault-card { position: relative; right: auto; top: auto; width: auto; margin: 0 .4rem 0 1.2rem; transform: rotateY(-6deg) rotateX(3deg); }
+  @keyframes card-in { from { opacity: 0; transform: translateY(30px) rotateX(20deg); } to { opacity: 1; transform: rotateY(-6deg) rotateX(3deg); } }
+  @keyframes card-float { to { transform: rotateY(-3deg) rotateX(1deg) translateY(-6px); } }
+  .pour-stage { aspect-ratio: 16 / 9; }
+  .marks li { font-size: .56rem; letter-spacing: .04em; }
+  .signin-head { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .assay-stage { order: -1; width: 100%; max-width: 260px; margin: 0 auto; }
+  .assay-rows { display: none; }
+  .bar3d { --w: 170px; --d: 84px; --h: 38px; }
+  .ingot-stage .ingot { animation: ingot-in 1.2s var(--ease) both; }
+}
+
+/* Calm mode: the vault stands still; content shows at once */
+@media (prefers-reduced-motion: reduce) {
+  .vault .dust, .vault .floor, html::after { display: none; }
+  .plate3d { transform: rotateY(-8deg) rotateX(4deg); }
+  .vault-card { transform: translateZ(90px) rotateY(-12deg) rotateX(4deg); }
+  .melt { transform: scaleX(.2); }
+  .marks li:first-child { color: #2A1D08; }
+}
