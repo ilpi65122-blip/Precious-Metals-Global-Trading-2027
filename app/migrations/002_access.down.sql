@@ -1,0 +1,18 @@
+DROP VIEW IF EXISTS audit_metadata, case_metadata;
+DROP POLICY IF EXISTS grants_read ON platform_grants;
+DROP POLICY IF EXISTS memberships_read ON memberships;
+DROP POLICY IF EXISTS audit_read ON audit_events;
+DROP POLICY IF EXISTS outbox_read ON outbox_events;
+DROP POLICY IF EXISTS assignments_read ON case_assignments;
+DROP POLICY IF EXISTS cases_read ON cases;
+ALTER TABLE IF EXISTS cases DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS case_assignments DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS audit_events DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS outbox_events DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS memberships DISABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS platform_grants DISABLE ROW LEVEL SECURITY;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM pmgt_app, pmgt_operator;
+DROP FUNCTION IF EXISTS app_member_active();
+DROP FUNCTION IF EXISTS app_can_see_case(text);
+DROP FUNCTION IF EXISTS app_org();
+DROP FUNCTION IF EXISTS app_user();

@@ -59,6 +59,22 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | A17 | Claude | 2026-12-05 | Case spine, workflow engine, transition table, gates, database details and build plan are this review's proposals | m0 demo, build jobs | DESIGN-REVIEW parts 3–5 |
 | A18 | Claude | 2026-12-05 | Operator control tower sees metadata only (no prices, terms, notes, messages) | m0 demo | DESIGN-REVIEW 3.4; `BLUEPRINT.md` ch. 3 |
 | A19 | Claude | 2026-12-05 | Gaps may be carried into the room with explicit buyer acknowledgement (decided: D-2) | m0 demo | DESIGN-REVIEW 3.3, part 8 |
+| A20 | Claude | 2026-12-05 | **Bea Admin**, Quillstone Refining (B), organization admin with membership permission `members.revoke` (own org only). Added because the design review needs an org admin but names none | m1 | `instruction.md` "Start from" |
+| A21 | Claude | 2026-12-05 | Engine action **`case.open`** (membership permission `rfq.create`) creates a case in Draft and the buyer's assignment in one transaction; case ids `PMGT-2027-NNN` from a locked counter, so a failed open leaves no gap | m1 | `instruction.md` "Start from"; design review 4.3 |
+| A22 | Claude | 2026-12-05 | Engine action **`case.cancel`**: buyer cancels a Draft case; Cancelled is final; reason optional | m1 | `instruction.md` "Start from" |
+| A23 | Claude | 2026-12-05 | Platform grant **`demo.control`** (Priya only): move the demo clock forward (1–240 h, never back) and reset the demo. Design review 4.3 lists only `tower.view` and `jarvis.pause` | m1 | `instruction.md` "Start from" |
+| A24 | Claude | 2026-12-05 | **Rui Reviewer and Rhea Reviewer** are in the sign-in list and see "Nothing here yet: the review queue comes later." (grant `review.queue`, no effect yet). Surnames chosen by Claude | m1 | `instruction.md` "Start from" |
+| A25 | Claude | 2026-12-05 | One platform organization, "PMGT Platform (P)", holds Priya (Platform team) and Rui and Rhea (Platform review team); the team is shown as the membership title | m1 | `instruction.md` "Output" (seed) |
+| A26 | Claude | 2026-12-05 | Seed permissions: Ana `rfq.create`; Ben, Cara, Dev `quote.submit` (no effect until m2); Bo none; Bea `members.revoke` | m1 | Design review 3.2, 4.1 |
+| A27 | Claude | 2026-12-05 | Status codes: 404 when the target is hidden (case without an assignment, another org's membership, tower for non-operators, signed out, revoked); 403 when the target is visible but the permission is missing (e.g. Bo or Dev opening a case, anyone but Priya moving the clock); 409 stale version / wrong state / reused key; 422 invalid input | m1 | `BLUEPRINT.md` ch. 5; `app/docs/api-contract.md` 2.2 |
+| A28 | Claude | 2026-12-05 | Revoking a membership also revokes that person's case assignments in that organization, in the same transaction; case versions do not change | m1 | Design review 4.1, T3(b) |
+| A29 | Claude | 2026-12-05 | Refused reads (a hidden case, its audit or events, the tower) are also written to the audit as `denied`; they count in the tower's "Denied requests" | m1 | Design review 3.4 (tower), 4.1 |
+| A30 | Claude | 2026-12-05 | After a reset, the new audit history starts with one `demo.reset` event (who reset it); the old history is gone | m1 | `instruction.md` "Working means" 1 |
+| A31 | Claude | 2026-12-05 | Demo clock: synthetic epoch D0 00:00 (a fixed date, never shown), start D0 09:00; header shows `Clock D[n] HH:MM` | m1 | `instruction.md` "Claude decides" |
+| A32 | Claude | 2026-12-05 | The engine runs as the database owner; every page and API read runs as role `pmgt_app` (RLS by `app.user_id` / `app.org_id`) or `pmgt_operator` (views `case_metadata` and `audit_metadata` only) | m1 | Design review 4.3; `app/docs/data-model.md` |
+| A33 | Claude | 2026-12-05 | Session: signed cookie with a random secret generated on first run in `app/.local/` (not committed); SameSite=Lax; no CSRF token (local demo only) | m1 | `instruction.md` "Claude decides" |
+| A34 | Claude | 2026-12-05 | Libraries: Fastify 5, @fastify/cookie, @fastify/formbody, PGlite 0.3, pg, tsx (runs TypeScript without a build step), dotenv, Vitest 3, Playwright (T21; browser download optional); own small HTML templating with escaping | m1 | D-3; A10 |
+| A35 | Claude | 2026-12-05 | The ribbon shows the responsible person with the org letter ("Ana (A)") and "—" for an empty deadline; a closed case shows next action "none" | m1 | Design review 3.4 |
 
 ## 5 Open checks
 
@@ -69,3 +85,6 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | Further: sealed bids vs as received; operator visibility beyond metadata | Me | Buyer screens; control tower | DESIGN-REVIEW part 8 |
 | Product spec gaps: bar sizes, accepted refiners, serials, currency, region, delivery terms, tax, insurance, quote firmness | Me | Real lots beyond the synthetic example | DESIGN-REVIEW part 1, G2–G5 |
 | Legal effect (if any) of "Open discussion" | Me + counsel | Wording beyond the demo | `BLUEPRINT.md` ch. 4; DESIGN-REVIEW part 7 |
+| m1: revoking a member's case assignments (A28) cannot be seen until suppliers get assignments; rerun T22 and T3(b) in m2 | Claude | m2 tests | m1 test writer report |
+| m1: no CSRF token on forms (A33); needed before anything leaves localhost | Me | Any non-local use | m1 build |
+| m1: not run on Geo's Windows PC yet: `npm run demo`, PostgreSQL tests, Playwright T21 | Me | My yes on m1 | `app/tests/RESULTS.md` |

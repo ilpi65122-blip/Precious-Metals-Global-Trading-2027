@@ -1,0 +1,7 @@
+node_modules/
+.pglite/
+.local/
+.env
+*.log
+test-results/
+playwright-report/
