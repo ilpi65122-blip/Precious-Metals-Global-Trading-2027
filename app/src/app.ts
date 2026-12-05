@@ -126,8 +126,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const actor = req.actor!;
     const found = await reads.getCase(db, actor, id);
     if (found) {
-      const can = canCase(actor, found.c.status, found.assignmentPerms);
-      const request = views2.requestSection(await ctx(req), found.c, can, await m2.buyerRequest(db, actor, id), o.posted, o.info);
+      const br = await m2.buyerRequest(db, actor, id);
+      const can = canCase(actor, found.c.status, found.assignmentPerms, { beforeDeadline: br.rfq?.beforeDeadline });
+      const request = views2.requestSection(await ctx(req), found.c, can, br, o.posted, o.info);
       return sendHtml(reply, views.casePage(await ctx(req), found.c, can, await reads.caseAudit(db, actor, id), o.message, request), o.status ?? 200);
     }
     const s = await m2.supplierCase(db, actor, id);
@@ -299,7 +300,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     api.get('/cases/:id', async (req, reply) => {
       const id = (req.params as any).id as string;
       const found = await reads.getCase(db, req.actor!, id);
-      if (found) return { case: pick(found.c), can: canCase(req.actor!, found.c.status, found.assignmentPerms) };
+      if (found) return { case: pick(found.c), can: canCase(req.actor!, found.c.status, found.assignmentPerms, { beforeDeadline: (await m2.buyerRequest(db, req.actor!, id)).rfq?.beforeDeadline }) };
       const s = await m2.supplierCase(db, req.actor!, id);
       if (s) return { case: pick(s.c), role: 'supplier', can: canQuote(req.actor!, s.perms, s.state) };
       await auditDeniedRead(db, identity(req.actor!), 'case.view', 'case', id); return notFoundJson(reply);

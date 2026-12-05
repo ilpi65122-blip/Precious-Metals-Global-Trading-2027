@@ -127,7 +127,7 @@ function publishedRequest(ctx: PageCtx, c: CaseView, can: CaseCan, req: BuyerReq
         <div><label for="add-inv">Invite one more approved supplier</label>
           <select id="add-inv" name="supplierOrgId">${more.map((s) => html`<option value="${s.id}">${s.name} (${s.letter})</option>`)}</select></div>
         <button type="submit" class="ghost">Invite as ${a.orgName} (${a.orgLetter})</button></form>`
-        : can.invite && !r.beforeDeadline ? html`<p class="note">Quote deadline passed: no further invitations.</p>` : ''}
+        : r.status === 'open' && !r.beforeDeadline ? html`<p class="note">Quote deadline passed: no further invitations.</p>` : ''}
       ${can.cancelRfq ? html`<form method="post" action="/cases/${c.id}/rfq/cancel" class="inline-form" style="margin-top:1rem">
         <input type="hidden" name="expectedVersion" value="${c.version}">
         <div><label for="cancel-rfq">Cancel this request (reason, optional)</label><input id="cancel-rfq" type="text" name="reason" maxlength="500"></div>
@@ -162,7 +162,7 @@ export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, t
       <label for="q-basis">Price basis</label>
       <select id="q-basis" name="priceBasis">${['per fine gram', 'per gross gram'].map((b) => html`<option value="${b}" ${(v('priceBasis', cur?.priceBasis ?? r.priceBasis)) === b ? new Safe('selected') : ''}>${b}${b === r.priceBasis ? ' (the request’s)' : ''}</option>`)}</select>
       <label for="q-price">Unit price (${r.currency} ${r.priceBasis})</label>
-      <input id="q-price" type="text" inputmode="decimal" name="unitPrice" required placeholder="50.10" value="${v('unitPrice', cur?.unitPrice)}">
+      <input id="q-price" type="text" inputmode="decimal" name="unitPrice" required placeholder="0.00" value="${v('unitPrice', cur?.unitPrice)}">
       <p class="server-line">Goods total <strong>${cur ? html`${group(cur.goodsTotal)} ${cur.currency}` : '…'}</strong> <span class="note">(server${cur ? `, revision ${cur.revisionNo}` : `: unit price × ${group(r.fineG)} fine g, computed when you submit`})</span></p>
       <label for="q-freight">Freight (${r.currency})</label>
       <input id="q-freight" type="text" inputmode="decimal" name="freight" placeholder="blank = not stated" aria-describedby="h-freight" value="${v('freight', cur?.freight)}">${hint('h-freight')}

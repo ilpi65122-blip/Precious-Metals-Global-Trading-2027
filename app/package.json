@@ -2,7 +2,7 @@
   "name": "pmgt-2027-demo",
   "version": "0.1.0",
   "private": true,
-  "description": "Precious Metals Global Trading 2027: local synthetic demo (m1 Spine). Synthetic data only.",
+  "description": "Precious Metals Global Trading 2027: local synthetic demo (m1 Spine, m2 Requests and quotes). Synthetic data only.",
   "type": "module",
   "engines": { "node": ">=20.11" },
   "scripts": {

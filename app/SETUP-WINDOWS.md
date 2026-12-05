@@ -1,4 +1,4 @@
-# Set up and try the demo on Windows (m1 Spine)
+# Set up and try the demo on Windows (m1 Spine + m2 Requests and quotes)
 
 SYNTHETIC DEMO: every person, organization and case is fictional. Nothing is sent, no prices, no trades.
 All commands are for **PowerShell**. Lines starting with `#` are comments; do not type them.
@@ -8,9 +8,13 @@ All commands are for **PowerShell**. Lines starting with `#` are comments; do no
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git switch main
+git fetch
+git switch m2-rfq-quotes
 git pull
 ```
+
+`m2-rfq-quotes` is the review branch of job m2 (not on `main` until you say yes). If the demo from m1 is still running,
+stop it first (Ctrl+C). After switching, run `npm run demo:reset` once in `app` (step 5): m2 adds database tables.
 
 ## 1. Check Node.js (and, optionally, PostgreSQL)
 
@@ -40,31 +44,45 @@ It creates the database if needed (`app\.pglite\`), applies the migrations, writ
 When it prints `Open http://localhost:3027`, open **http://localhost:3027** in your browser.
 Leave PowerShell open while you use the demo.
 
-## 4. Walk through it (Task steps 1 to 8)
+## 4. Walk through m2 (Task steps 1 to 10)
 
-1. **Start**: done in step 3.
-2. **Public page**: the "SYNTHETIC DEMO" marker, the sunset image with "Illustration only. Not inventory, not a supplier,
-   not an office.", the sentence about the proposed service, and the links How it works · Eligibility · Service boundaries · Contact.
-   Click **Request access**: it says nothing is sent or stored. Go back and click **Sign in**.
-3. **Sign in**: a list of synthetic people with organization and role, and "No passwords: this is a synthetic demo."
-4. **Ana Buyer**: the trade desk says "No cases". Click **Open a new case as Ardent Vale Bullion (A)**. You see case
-   `PMGT-2027-001` with the ribbon `PMGT-2027-001 · Draft · Ana (A) · Publish request (comes in m2) · — · v1 · gaps 0`.
-   Go **Back to the trade desk** and open a second case (`PMGT-2027-002`). On it, type a reason (optional) and click
-   **Cancel case**: its ribbon changes to `Cancelled · — · none · — · v2`. `PMGT-2027-001` stays in Draft.
-   Click **Sign out** (top right).
-5. **Ben Seller, Bo Finance, Dev Outsider**: each sees "No cases". Type `http://localhost:3027/cases/PMGT-2027-001`
-   in the address bar: "Not found" (404).
-6. **Bea Admin** (Quillstone Refining, B): click **Organization console**. Next to Ben Seller, type a reason and click
-   **Revoke**. Ben's status turns "revoked". Then sign in as **Ben**: "Your access has ended." and no data.
-   (Tip: to see it mid-session, sign in as Ben in a private window first, revoke him as Bea in the normal window,
-   then click anything in Ben's window.)
-7. **Priya Ops**: the control tower shows case metadata only (Case, Status, Responsible, Deadline, Gaps, Stalled),
-   the line "No prices, terms, notes or messages here.", the denied-requests count with **View audit metadata**,
-   and "JARVIS: not built yet (m5)".
-8. **Priya, demo panel**: choose hours and click **Move clock forward**; the header clock changes (for example
-   `Clock D1 09:00`). Click **Reset the demo to the seed**: no cases, clock back to `D0 09:00`, Ben active again.
+Everything of m1 still works (public page, sign-in, organization console, control tower). Sign out with **Sign out**
+(top right) between people. Amounts are synthetic (`SYN`), never market prices. Times are demo days: `D2 17:00`.
 
-Rui Reviewer and Rhea Reviewer see "Nothing here yet: the review queue comes later."
+1. **Start**: done in step 3. Sign in as before.
+2. **Ana Buyer**: click **Open a new case as Ardent Vale Bullion (A)** (`PMGT-2027-001`). Fill in the request:
+   Metal and form `Gold bars`, Gross mass `1000.000`, Fineness `999.0`, Region `Region North`, Delivery window from `D5`
+   to `D9`, Quote deadline `D2 17:00`, Decide by `D4 17:00`. Tick **Quillstone Refining (B)** and **Velmora Metals (C)**.
+   Click **Save draft**: you see "Fine g 999.000 (server)" and, below, **Preview as supplier** ("Never the invite list.").
+   Click **Publish to 2 suppliers as Ardent Vale Bullion (A)**. The ribbon reads
+   `PMGT-2027-001 · Request issued · Invited suppliers · Submit your quote · D2 17:00 · v3 · gaps 0`.
+3. **Ben Seller**: the desk shows the case as "Invited to quote". Open it: the lot, delivery and deadlines, not who else
+   is invited. Fill in: Unit price `50.10`, Freight `150.00`, Insurance `in freight`, Tax status `excluded`, Valid until
+   `D3 17:00`. Click **Submit revision 1 as Quillstone Refining (B)**: "Goods total 50,049.90 SYN (server)".
+4. **Ben** again: change Unit price to `49.80` and Freight to `120.00`, click **Submit revision 2**. Under "Your quote",
+   History shows `r1 … (50.10, freight 150.00) → superseded` and `r2 … → current`.
+5. **Cara Seller**: open the case, Unit price `49.70`, Valid until `D2 12:00`, leave Freight, Insurance and Tax status
+   blank (each says it "will show as a GAP to the buyer"). Submit: "3 gaps: freight, insurance, tax."
+6. **Ana**: the case page shows one block per supplier with its revisions. Velmora's blanks read "GAP · not stated" and
+   "No total: this quote has gaps." The ribbon reads
+   `Quotes under review · Ana (A) · Compare and decide (comes in m3) · D2 17:00 · v6 · gaps 3`.
+7. **Privacy**: as Ben you see nothing of Velmora; as Cara nothing of Quillstone. As **Bo Finance** or **Dev Outsider**
+   the desk says "No cases" and `http://localhost:3027/cases/PMGT-2027-001` says "Not found".
+8. **Ana**: in Velmora's block type a reason and click **Revoke invitation**. The block says "Invitation revoked" and the
+   ribbon shows `gaps 0`. Sign in as **Cara** and open `http://localhost:3027/cases/PMGT-2027-001`: "Not found".
+9. **Priya Ops**: in the demo panel move the clock forward (24 hours, three times, to `D3 09:00`). As **Ben**, the page
+   says "Quote deadline passed: no free revision." (If you skip step 8 and move only to `D2 13:00`, Ana sees Velmora's
+   quote as "Validity ended at D2 12:00".) The control tower shows case, status, responsible, deadline and gap count
+   only: no prices or terms. Move one more day (`D4 09:00`): Ben's quote has expired and the case is "Expired".
+10. **Priya, demo panel**: click **Reset the demo to the seed**, then **Load the sample story**. It plays steps 2 to 5 as
+    Ana, Ben and Cara and moves the clock to `D1 11:30`; sign in as any of them to see the result. The button works only
+    on a fresh demo; otherwise it says "Reset the demo first".
+
+Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a reason; Ben's submit is then refused with
+"Supplier organization not active", and Ana sees that on his block. Reinstate it the same way.
+
+Not built yet, and said so on the screens: the side-by-side comparison and corrections (m3), the discussion room (m4),
+JARVIS (m5), editing a published request, notification previews. No message is sent to anyone.
 
 ## 5. Reset from PowerShell
 
@@ -130,4 +148,6 @@ To see which program holds port 3027: `Get-NetTCPConnection -LocalPort 3027 | Se
   PowerShell window, or close that window, then start again. `npm run demo:reset` also needs the demo stopped.
 - The demo crashes at start with `RuntimeError: Aborted()`: the local database is damaged. Delete the folder `app\.pglite`
   and run `npm run demo` again (this resets the demo to the seed).
+- "relation … does not exist" or an error right after switching branches: the database is from m1. Stop the demo, run
+  `npm run demo:reset`, start again.
 - Undo everything: delete `app\.pglite`, then `git switch main`.

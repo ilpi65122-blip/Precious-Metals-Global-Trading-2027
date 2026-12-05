@@ -216,7 +216,10 @@ deadline < decide by; each invitee an approved trading org other than the buyer'
 "Quote deadline passed".
 
 Quote fields: `{ currency: "SYN", priceBasis: "per fine gram", unitPrice, freight?, insurance?, taxStatus?, validUntil }`.
-`validUntil` must be after the clock (422).
+`validUntil` must be after the clock (422). A unit price whose goods total rounds to 0.00 → 422.
+`can{}` reflects the window gate: `invite`, `submit` and `revise` are false at and after the quote deadline.
+Denied statuses: a supplier calling a buyer action on a case it is invited to → 403; the buyer calling `quote.*` → 404
+(she has no invitation); `org.*` without the grant → 403.
 
 Results (`result` of the action answer): `rfq.save` / `rfq.publish` → `{ caseId, status, rfqId, number: "RFQ-0001",
 rfqStatus: "draft" | "open", fineG, invitations?: [{ id, supplierOrgId }] }`; `invitation.add` → `{ caseId, status,

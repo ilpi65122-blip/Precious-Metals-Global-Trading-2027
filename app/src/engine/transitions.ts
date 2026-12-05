@@ -84,10 +84,11 @@ export function canGlobal(actor: Actor): GlobalCan {
 
 export interface CaseCan { cancel: boolean; saveRfq: boolean; publishRfq: boolean; invite: boolean; revokeInvitation: boolean; cancelRfq: boolean }
 
-export function canCase(actor: Actor, status: string, assignmentPerms: string[]): CaseCan {
+/** `gates.beforeDeadline` = the request's quote deadline has not passed (G-Window): no invitation after it. */
+export function canCase(actor: Actor, status: string, assignmentPerms: string[], gates: { beforeDeadline?: boolean } = {}): CaseCan {
   const ok = (name: string) => { const d = ACTIONS[name]; return hasPermission(actor, d, assignmentPerms) && (!d.from || d.from.includes(status)); };
   return {
-    cancel: ok('case.cancel'), saveRfq: ok('rfq.save'), publishRfq: ok('rfq.publish'), invite: ok('invitation.add'),
+    cancel: ok('case.cancel'), saveRfq: ok('rfq.save'), publishRfq: ok('rfq.publish'), invite: ok('invitation.add') && gates.beforeDeadline !== false,
     revokeInvitation: ok('invitation.revoke'), cancelRfq: ok('rfq.cancel'),
   };
 }

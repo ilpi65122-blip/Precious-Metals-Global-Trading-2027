@@ -314,6 +314,9 @@ export async function performM2(tx: Tx, action: string, actor: Actor, payload: R
         if (now >= new Date(rfq.decide_by)) throw conflict('Decide-by passed');
       }
       const inp = await readQuoteInput(tx, payload, rfq);
+      const basisMass = rfq.price_basis === 'per fine gram' ? 'fine_g' : 'gross_g';
+      const positive = (await tx.query(`SELECT round($1::numeric * ${basisMass}, 2) > 0 AS ok FROM rfqs WHERE id = $2`, [inp.unitPrice, rfq.id]))[0].ok;
+      if (!positive) throw bad('The goods total rounds to 0.00: give a higher unit price');
       let quoteId: string; let revisionNo: number;
       if (!quote) {
         revisionNo = 1;
@@ -324,7 +327,6 @@ export async function performM2(tx: Tx, action: string, actor: Actor, payload: R
         quoteId = quote.id; revisionNo = quote.current_revision_no + 1;
         await tx.query(`UPDATE gaps SET status = 'closed_by_revision' WHERE quote_id = $1 AND status = 'open'`, [quoteId]);
       }
-      const basisMass = rfq.price_basis === 'per fine gram' ? 'fine_g' : 'gross_g';
       const rev = (await tx.query(
         `INSERT INTO quote_revisions (id, quote_id, rfq_id, case_id, supplier_org_id, revision_no, currency, price_basis, unit_price, goods_total,
                                       freight, insurance, tax_status, valid_until, submitted_at, submitted_by)
