@@ -1,4 +1,4 @@
-# API contract (m1 Spine)
+# API contract (m1 Spine + m2 Requests and quotes)
 
 SYNTHETIC DEMO. Local only (`http://localhost:3027`). Design source: `milestones/m0-demo-design/DESIGN-REVIEW.md`
 3.1, 4.1, 4.2, 4.3, 4.4. Rules source: `Precious-Metals-Global-Trading-2027/BLUEPRINT.md` ch. 3 and 5.
@@ -50,7 +50,7 @@ Check order matters for tests: a stale version on a case you cannot see is 404, 
 | `case.open` | case counter (new case) | membership with `rfq.create` in an approved trading org (Ana) | – | case `Draft`, version 1; buyer assignment for the actor in the same transaction | `{}` | none (send `expectedVersion: null` or omit) | `case.opened` |
 | `case.cancel` | case | active case assignment with `case.cancel` (the buyer, Ana) | `Draft` | `Cancelled` (final), version + 1 | `{ reason?: string ≤ 500 }` | `cases.version` | `case.cancelled` |
 | `membership.revoke` | membership (`payload.membershipId`) | membership with `members.revoke` in the **same** org as the target (Bea for B) | membership `active` | `revoked`, membership version + 1; that person's case assignments in that org → `revoked` | `{ membershipId: uuid, reason: string 1–500 }` | `memberships.version` | `membership.revoked` |
-| `clock.advance` | demo clock | platform grant `demo.control` (Priya) | – | `current_at + hours`, clock version + 1 | `{ hours: integer 1–240 }` | `demo_clock.version` | `clock.advanced` |
+| `clock.advance` | demo clock | platform grant `demo.control` (Priya) | – | `current_at + hours`, clock version + 1 | `{ hours: integer 1–240 }` or `{ minutes: integer 1–14400 }` (not both). m2: the expiry sweep runs inside it (section 6.4) | `demo_clock.version` | `clock.advanced` |
 | `demo.reset` | whole database (**not** through the engine) | platform grant `demo.control` (Priya) | – | database rebuilt from migrations + seed | `{}` | none | none. The old audit history is gone; the new history starts with one `demo.reset` audit event (result `ok`, actor Priya, or no actor for `npm run demo:reset`) |
 
 `demo.reset` is permission-checked with the same `can{}` table; a refused reset writes a `denied` audit event like
@@ -60,7 +60,7 @@ Case status after an action, with responsible and next action (design review 4.2
 
 | Status | Responsible | Next action (text) | Deadline | Gaps |
 |---|---|---|---|---|
-| `Draft` | the buyer (Ana) | `Publish request (comes in m2)` (text only, no button) | `—` | 0 |
+| `Draft` | the buyer (Ana) | `Publish request` (m2: the request form on the case page) | `—` | 0 |
 | `Cancelled` | — | `none` | `—` | 0 |
 
 ### 2.2 Error answers
@@ -160,3 +160,163 @@ client's cookie is cleared like a browser's.
 Fault injection: `faults.failOnce(point)` works only when `PMGT_FAULTS=1` (set by both Vitest configs). In `npm run demo`
 it is off and the call is ignored. Points: `after_change_before_outbox` (after the business row and the audit event, before
 the outbox event), `after_change_before_audit`.
+
+## 6 m2: requests and quotes
+
+Section 6 adds to sections 1 to 5; where it differs, section 6 wins. m1 texts changed by m2: the Draft next action is
+`Publish request`; `case.open` gives the buyer the assignment permissions `case.view, case.cancel, rfq.manage`;
+`/api/me` `can{}` has two more flags (`orgStatus`, `loadSample`); `/api/cases/:id` `can{}` for the buyer is
+`{ cancel, saveRfq, publishRfq, invite, revokeInvitation, cancelRfq }`.
+
+### 6.1 Values
+
+- **Decimals are JSON strings**, never numbers: `"1000.000"`, `"999.0"`, `"49.70"`. Digits with an optional point; no
+  sign, exponent or thousands separator. A JSON number for an amount, mass or fineness → 422.
+  Gross mass: up to 3 decimals, > 0. Fineness: up to 1 decimal, > 0 and ≤ 1000. Unit price: up to 4 decimals, > 0.
+  Freight: up to 2 decimals, ≥ 0 (`"0"` is a stated zero, not a gap).
+- Answers give `grossG` `"1000.000"`, `fineness` `"999.0"`, `fineG` `"999.000"`, `goodsTotal` `"50049.90"` (2 decimals),
+  `freight` `"150.00"` or `null`, `unitPrice` with at least 2 decimals and no trailing zeros after them (`"50.10"`).
+  Pages group thousands (`50,049.90`); the API does not.
+- **Times are demo labels**: `"D2 17:00"` (day, 24 h time) or `"D5"` (= D5 00:00). Answers give the label
+  (`quoteDeadline: "D2 17:00"`, `deliveryFrom: "D5"`) and, for deadlines and validity, the ISO time too
+  (`quoteDeadlineAt`, `decideByAt`, `validUntilAt`). D0 00:00 is `2027-01-04T00:00:00Z`; the seed clock is D0 09:00.
+- Currency: only `"SYN"`. Price basis of a request: only `"per fine gram"`. A quote may send `"per gross gram"` or
+  another currency only to be refused (422 "Price basis differs from request").
+- Insurance: `"in freight"`, `"included in price"`, `"excluded"`, or blank. Tax status: `"excluded"`, `"included"`, or
+  blank. Blank = `null`, `""` or the field left out = **not stated** = one gap row. Never zero.
+- Server arithmetic (database `numeric`, rounded half up): `fineG = round(grossG × fineness / 1000, 3)`;
+  `goodsTotal = round(unitPrice × fineG, 2)`.
+
+### 6.2 Transition table (m2 rows; all through `POST /api/actions`)
+
+Supplier organizations: B Quillstone Refining, C Velmora Metals, D Tessaro Trading (ids in section 1). "Buyer" = the
+person with an active buyer assignment holding `rfq.manage` (Ana). "Supplier" = a person with an active supplier
+assignment holding `quote.submit` on that case **and** whose organization has a non-revoked invitation (Ben for B,
+Cara for C once invited). Bo, Bea, Dev (not invited), Priya, Rui, Rhea: case-targeted m2 actions → 404.
+
+| Action | Target (locked) | Who may | From | Effect | Payload | `expectedVersion` | Outbox type |
+|---|---|---|---|---|---|---|---|
+| `rfq.save` | case | buyer | case `Draft` | creates or replaces the draft request and the ticked invitees; case stays `Draft`, version + 1 | request fields (below); `invitees` may be empty | `cases.version` | `rfq.draft_saved` |
+| `rfq.publish` | case | buyer | case `Draft` | saves the request from the payload, sets it `open`, creates one invitation per invitee and one supplier assignment (`case.view, quote.submit`) per active member of that org holding `quote.submit`; case → `Request issued`, deadline = quote deadline, version + 1 | request fields; `invitees` ≥ 1; quote deadline must be after the clock | `cases.version` | `rfq.published` |
+| `invitation.add` | case | buyer | case `Request issued` or `Quotes under review` | one more invitation + assignments; case version + 1 | `{ supplierOrgId }` | `cases.version` | `invitation.created` |
+| `invitation.revoke` | case | buyer | same | invitation → `revoked`; that org's supplier assignments on the case → `revoked`; its quote no longer counts (status, gaps); case recomputed, version + 1 | `{ invitationId, reason: 1–500 }` | `cases.version` | `invitation.revoked` |
+| `rfq.cancel` | case | buyer | same | request → `cancelled`, invitations → `closed`, case → `Cancelled` (final) | `{ reason?: ≤ 500 }` | `cases.version` | `rfq.cancelled` |
+| `quote.submit` | the supplier's own invitation (case locked first) | supplier | request `open`, no quote yet, before the quote deadline | quote `under_review` + revision 1 + one gap row per blank; invitation → `quoted`, invitation version + 1; case → `Quotes under review`, case version + 1 | quote fields (below) | **the invitation's version** (`GET /api/cases/:id` → `case.version` for a supplier) | `quote.submitted` |
+| `quote.revise` | same | supplier | own quote `under_review`, not expired, before the quote deadline | revision n + 1 (the previous one stays, "superseded"); open gaps of the previous revision → `closed_by_revision`; new gap rows for the new blanks; versions + 1 | quote fields | invitation version | `quote.revised` |
+| `quote.withdraw` | same | supplier | own quote `under_review` and still valid | quote → `withdrawn` (final); case recomputed (`Request issued` if no live quote is left) | `{ reason?: ≤ 500 }` | invitation version | `quote.withdrawn` |
+| `org.suspend` | organization (`payload.orgId`, trading orgs only) | platform grant `org.status` (Priya) | org `approved` | org → `suspended` | `{ orgId, reason: 1–500 }` | none | `org.suspended` |
+| `org.reinstate` | same | same | org `suspended` | org → `approved` | `{ orgId, reason: 1–500 }` | none | `org.reinstated` |
+| `demo.sample` | whole demo (**not** one engine action; `POST /api/demo/sample`) | platform grant `demo.control` (Priya) | no case yet and clock before D0 14:00, else 409 "Reset the demo first" | plays, each as a normal engine action of that person with its own audit and outbox event (audit `reason_code = 'demo.sample'`): Ana `case.open`, Ana `rfq.publish` (the lot of 6.5, B and C), clock → D0 14:00, Ben `quote.submit` r1, clock → D1 10:00, Ben `quote.revise` r2, clock → D1 11:30, Cara `quote.submit` r1 with three blanks; then one `demo.sample` audit event by Priya | `{}` | none | none of its own |
+
+Request fields: `{ metal: string 1–80, grossG, fineness, currency: "SYN", priceBasis?: "per fine gram", region: string 1–80,
+deliveryFrom, deliveryTo, quoteDeadline, decideBy, invitees: [orgId, …] }`. Rules (422): delivery from ≤ to; quote
+deadline < decide by; each invitee an approved trading org other than the buyer's (a suspended one → 409
+"Supplier organization not active"; a platform org, the buyer's own org or an unknown id → 422).
+`invitation.add` on an org that already has an invitation (also a revoked one) → 409. After the quote deadline → 409
+"Quote deadline passed".
+
+Quote fields: `{ currency: "SYN", priceBasis: "per fine gram", unitPrice, freight?, insurance?, taxStatus?, validUntil }`.
+`validUntil` must be after the clock (422).
+
+Results (`result` of the action answer): `rfq.save` / `rfq.publish` → `{ caseId, status, rfqId, number: "RFQ-0001",
+rfqStatus: "draft" | "open", fineG, invitations?: [{ id, supplierOrgId }] }`; `invitation.add` → `{ caseId, status,
+invitationId }`; `invitation.revoke` → `{ …, invitationStatus: "revoked" }`; `quote.submit` / `quote.revise` →
+`{ caseId, quoteId, revisionId, revisionNo, goodsTotal, currency, gaps: ["freight", "insurance", "tax"], quoteStatus }`;
+`quote.withdraw` → `{ caseId, quoteId, quoteStatus: "withdrawn" }`; `org.*` → `{ orgId, status }`.
+For supplier actions `targetVersion` is the new invitation version; `caseVersion` is the new case version.
+
+Case status (buyer's view, control tower):
+
+| Status | Responsible | Next action | Deadline | Gaps |
+|---|---|---|---|---|
+| `Draft` | Ana (A) | `Publish request` | — | 0 |
+| `Request issued` (request open, no live quote) | `Invited suppliers` | `Submit your quote` | quote deadline until it passes, then decide-by | 0 |
+| `Quotes under review` (≥ 1 live quote) | Ana (A) | `Compare and decide (comes in m3)` | same | open gaps on the current revision of every live quote whose invitation is not revoked |
+| `Expired` / `Cancelled` | — | `none` | — | 0 |
+
+A live quote = status `under_review`, invitation not revoked. A free revision keeps `Quotes under review`.
+
+A supplier never sees that row. Its own view (`GET /api/cases`, `GET /api/cases/:id` → `{ case, role: "supplier", can }`):
+
+| Supplier status | Responsible | Next action | `version` | `gaps` |
+|---|---|---|---|---|
+| `Invited to quote` | `Ben (you)` | `Submit your quote` | own invitation's version | 0 |
+| `Quote under review` | `Ana (buyer)` | `Waiting for the buyer` | same | open gaps of its own current revision |
+| `Quote expired`, `Quote withdrawn`, `Quote deadline passed`, `Request expired`, `Request cancelled` | — | `none` | same | 0 |
+
+Supplier `can{}`: `{ submit, revise, withdraw }`.
+
+### 6.3 Gates (exact messages; 409 `invalid_state` unless said)
+
+| Gate | Message | When |
+|---|---|---|
+| G-Eligibility | `Supplier organization not active` | any quote action by a member of a suspended org (members stay signed in and can read; they hold no permission); inviting a suspended org. Other actions by a suspended org's member: `Organization not active` |
+| G-Eligibility | (404) | a supplier whose invitation is revoked: every read and action on that case is 404. The buyer sees the label `Invitation revoked` on that supplier's block (`GET /api/cases/:id/quotes` → `label`) |
+| G-Window | `Quote deadline passed` | `quote.submit` / `quote.revise` / `invitation.add` at or after the quote deadline |
+| G-Window | `Decide-by passed` | answer to a correction after decide-by. Built, but not reachable in m2 (corrections are m3) |
+| G-Validity | `Quote expired` | any action on a quote whose current revision's valid-until has passed (final). The buyer's label and the supplier's page say `Validity ended at D2 12:00` (the real time) |
+| G-Currency | 422 `Price basis differs from request` | quote currency or price basis ≠ the request's |
+| G-Completeness | not a block | each blank of freight, insurance, tax = one gap row; the action answer lists `gaps`; pages say `3 gaps: freight, insurance, tax` and `GAP · not stated` |
+| – | `Withdrawn by the supplier` | action on a withdrawn quote |
+| – | `The request is not open` | quote action after the request expired or was cancelled |
+
+Check order for a supplier action: 404 (not assigned / no live invitation) → idempotency → stale version 409 →
+organization not active 409 → permission 403 → request open / quote expired / withdrawn 409 → window 409 → input 422
+(G-Currency first, then the fields).
+
+### 6.4 Expiry sweep (inside `clock.advance`)
+
+After the clock moves, in the same transaction: every live quote whose current revision's valid-until ≤ now → `expired`;
+every open request with decide-by ≤ now, or with quote deadline ≤ now and no live quote left → `expired` (its
+invitations → `closed`, case → `Expired`). For **each** expired quote and request: one audit event (`quote.expire` /
+`rfq.expire`, result `ok`, **no actor**: `actor_user_id` and `actor_org_id` null, `reason_code = 'system.demo_clock'`)
+and one outbox event (`quote.expired` / `rfq.expired`), next to the clock move's own audit and outbox event.
+`clock.advance` result gains `expired: n`. Cases touched get version + 1.
+Sample figures: C r1 expires at D2 12:00, B r2 at D3 17:00, then the request at D3 17:00. If B is valid until D5, the
+request expires at D4 17:00 (decide-by).
+
+### 6.5 Sample figures (synthetic; design review 3.2)
+
+Lot: `Gold bars`, 1000.000 g gross, 999.0 ‰ → 999.000 fine g, SYN, `Region North`, delivery D5 to D9, quote deadline
+D2 17:00, decide by D4 17:00. B r1: 50.10, freight 150.00, in freight, excluded, valid D3 17:00 → goods 50049.90.
+B r2: 49.80, freight 120.00 → 49750.20. C r1: 49.70, three blanks, valid D2 12:00 → 49650.30.
+
+### 6.6 JSON routes added
+
+| Route | Buyer (Ana) | Invited supplier | Anyone else |
+|---|---|---|---|
+| `GET /api/cases` | her cases | cases with a non-revoked invitation, in the supplier view | `[]` |
+| `GET /api/cases/:id` | `{ case, can }` | `{ case, role: "supplier", can }` | 404 |
+| `GET /api/cases/:id/rfq` | `{ rfq, draftInvitees: [orgId], invitations: [{ id, supplierOrgId, supplier, status, label, version, revokeReason }] }` | `{ rfq, invitation: { id, version, status } }` (no list, no other names; 404 while the request is a draft) | 404 |
+| `GET /api/cases/:id/quotes` | `{ quotes: [quote + supplier, invitationId, invitationStatus, label] }` | `{ quotes: [own quote] }` or `[]` | 404 |
+| `GET /api/quotes/:id`, `/api/revisions/:id`, `/api/gaps/:id` | `{ quote }` / `{ revision }` / `{ gap }` | only its own; another supplier's id → 404 | 404 |
+| `GET /api/cases/:id/audit`, `/events` | as m1 | own organization's audit events; outbox events about the case in general or about itself (never another supplier's) | 404 |
+| `GET /api/tower/orgs` | 404 | 404 | Priya: `{ organizations: [{ id, letter, name, status }] }` |
+| `POST /api/demo/sample` | 403 | 403 | Priya: `{ ok: true, caseId }`; 409 "Reset the demo first" |
+
+`rfq`: `{ id, number, status, metal, grossG, fineness, fineG, currency, priceBasis, region, deliveryFrom, deliveryTo,
+quoteDeadline, decideBy, quoteDeadlineAt, decideByAt, publishedAt, beforeDeadline, hoursLeft }`.
+`quote`: `{ id, supplierOrgId, status: "under_review" | "withdrawn" | "expired", label, currentRevisionNo, validUntil,
+valid, openGaps: [field], revisions: [revision] }`.
+`revision`: `{ id, revisionNo, currency, priceBasis, unitPrice, goodsTotal, freight, goodsPlusFreight, insurance,
+taxStatus, validUntil, validUntilAt, submittedAt, submittedBy, state: "current" | "superseded", gaps: [{ id, field,
+status: "open" | "closed_by_revision" }] }`. `goodsPlusFreight` is `null` when any of the three is blank.
+The operator's routes and database role (`case_metadata`, `audit_metadata`, `org_metadata`) carry no price, term,
+reason or payload.
+
+### 6.7 HTML form routes added (each redirects 303 to the page; a refusal shows the reason, nothing saved)
+
+`POST /cases/:id/rfq` (`do=save|publish`, the request fields as form fields, `invitees` repeated, `expectedVersion`);
+`POST /cases/:id/invitations` (`supplierOrgId`); `POST /cases/:id/invitations/:invitationId/revoke` (`reason`);
+`POST /cases/:id/rfq/cancel`; `POST /cases/:id/quote` (`do=submit|revise`, quote fields, `expectedVersion` = invitation
+version); `POST /cases/:id/quote/withdraw`; `POST /tower/orgs/:orgId/status` (`do=suspend|reinstate`, `reason`);
+`POST /tower/sample`. Page markers for tests: `data-testid="ribbon"`, `data-testid="fine-g"`,
+`data-testid="quote-block-B"` (one per invited supplier, by letter), `data-testid="quote-closed"`,
+`data-testid="sample-blocked"`.
+
+### 6.8 Tests
+
+m2 acceptance tests are `tests/acceptance/m2-*.test.ts`; the builder's engine smoke is `tests/engine/m2-smoke.test.ts`.
+Fault points for T14 are the same two as in section 5 (they sit after the change of any action, so they work for
+`rfq.publish` and `quote.submit`). To move the clock to an exact time in a test: read `demo_clock` with `t.sqlAdmin`,
+then `clock.advance` as Priya with `{ minutes }`. To get the invitation version: `GET /api/cases/:id` as the supplier.

@@ -9,6 +9,7 @@ import { loadActor, isActive, type Actor } from './actor.js';
 import { EngineError } from './errors.js';
 import { ACTIONS, derive, hasPermission, type CaseStatus } from './transitions.js';
 import { faults } from './faults.js';
+import { performM2, sweep, type Change, type Extra } from './m2.js';
 
 export interface Identity { userId: string; orgId: string }
 
@@ -19,6 +20,8 @@ export interface ApplyRequest {
   expectedVersion?: number | string | null;
   payload?: Record<string, unknown> | null;
   idempotencyKey?: string | null;
+  /** Set by the sample-story loader: the audit event is marked `demo.sample`. */
+  sample?: boolean;
 }
 
 export interface ApplyResult {
@@ -57,19 +60,6 @@ function reasonText(v: unknown, required: boolean): string | null {
   return t;
 }
 
-interface Change {
-  caseId: string | null;
-  caseVersion: number | null;
-  targetType: string;
-  targetId: string;
-  targetVersion: number | null;
-  before: unknown;
-  after: unknown;
-  reason: string | null;
-  outboxPayload: Record<string, unknown>;
-  result: Record<string, unknown>;
-}
-
 async function audit(tx: Tx, a: {
   actor: Identity; action: string; caseId: string | null; caseVersion: number | null; targetType: string | null;
   targetId: string | null; result: 'ok' | 'denied'; status: number; reasonCode: string | null; reasonText: string | null;
@@ -84,6 +74,8 @@ async function audit(tx: Tx, a: {
      a.reasonCode, a.reasonText, a.before === undefined ? null : JSON.stringify(a.before),
      a.after === undefined ? null : JSON.stringify(a.after)]);
 }
+
+const SYSTEM: Identity = { userId: '00000000-0000-0000-0000-000000000000', orgId: '00000000-0000-0000-0000-000000000000' };
 
 function safeIdentity(id: Identity): Identity {
   return { userId: UUID.test(id.userId) ? id.userId : '00000000-0000-0000-0000-000000000000', orgId: UUID.test(id.orgId) ? id.orgId : '00000000-0000-0000-0000-000000000000' };
@@ -110,6 +102,8 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       let lockedMembership: any = null;
       let lockedClock: any = null;
       let lockedCounter: any = null;
+      let lockedInvitation: any = null;
+      let lockedOrg: any = null;
       if (def.target === 'case') {
         const caseId = typeof req.caseId === 'string' ? req.caseId : '';
         deniedTarget = { type: 'case', id: caseId || null };
@@ -120,6 +114,27 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
         if (!lockedCase || !asg) throw new EngineError('not_found');
         deniedCase = lockedCase.id;
         assignmentPerms = asg.permissions;
+      } else if (def.target === 'invitation') {
+        // A supplier's own invitation on a case: hidden (404) unless assigned and the invitation is not revoked.
+        const caseId = typeof req.caseId === 'string' ? req.caseId : '';
+        deniedTarget = { type: 'case', id: null };
+        lockedCase = (await tx.query('SELECT * FROM cases WHERE id = $1 FOR UPDATE', [caseId]))[0];
+        const asg = lockedCase && (await tx.query(
+          `SELECT permissions FROM case_assignments WHERE case_id = $1 AND user_id = $2 AND org_id = $3 AND status = 'active'
+             AND (expires_at IS NULL OR expires_at > now_demo())`, [caseId, actor.userId, actor.orgId]))[0];
+        lockedInvitation = asg && (await tx.query(
+          `SELECT * FROM invitations WHERE case_id = $1 AND supplier_org_id = $2 AND status <> 'revoked' FOR UPDATE`, [caseId, actor.orgId]))[0];
+        if (!lockedCase || !asg || !lockedInvitation) throw new EngineError('not_found');
+        deniedCase = lockedCase.id;
+        deniedTarget = { type: 'invitation', id: lockedInvitation.id };
+        assignmentPerms = asg.permissions;
+      } else if (def.target === 'org') {
+        const oid = payload.orgId;
+        deniedTarget = { type: 'organization', id: typeof oid === 'string' ? oid.slice(0, 100) : null };
+        if (!hasPermission(actor, def)) throw new EngineError('forbidden');
+        if (typeof oid !== 'string' || !UUID.test(oid)) throw new EngineError('invalid_input', 'orgId is required');
+        lockedOrg = (await tx.query(`SELECT * FROM organizations WHERE id = $1 AND kind = 'trading' FOR UPDATE`, [oid]))[0];
+        if (!lockedOrg) throw new EngineError('not_found');
       } else if (def.target === 'membership') {
         const mid = payload.membershipId;
         deniedTarget = { type: 'membership', id: typeof mid === 'string' ? mid.slice(0, 100) : null };
@@ -146,30 +161,44 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       }
 
       // 3. Version, permission, state, input.
-      const currentVersion = lockedCase?.version ?? lockedMembership?.version ?? lockedClock?.version ?? null;
+      const currentVersion = lockedInvitation?.version ?? lockedCase?.version ?? lockedMembership?.version ?? lockedClock?.version ?? null;
+      // G-Eligibility: nobody acts for an organization that is not active.
+      if (actor.orgStatus !== 'approved') {
+        throw new EngineError('invalid_state', actor.orgKind === 'trading' && def.target === 'invitation' ? 'Supplier organization not active' : 'Organization not active');
+      }
       if (def.versioned) {
         const expected = parseVersion(req.expectedVersion);
         if (expected !== currentVersion) throw new EngineError('stale_version');
       }
       if (!hasPermission(actor, def, assignmentPerms)) throw new EngineError('forbidden');
       if (def.from) {
-        const state = lockedCase?.status ?? lockedMembership?.status;
-        if (!def.from.includes(state)) throw new EngineError('invalid_state', `Not possible: the ${def.target} is ${state}`);
+        const state = lockedOrg?.status ?? lockedCase?.status ?? lockedMembership?.status;
+        if (!def.from.includes(state)) throw new EngineError('invalid_state', `Not possible: the ${def.target === 'org' ? 'organization' : def.target} is ${state}`);
       }
 
       // 4. The change.
-      const change = await perform(tx, def.name, actor, payload, { lockedCase, lockedMembership, lockedClock, lockedCounter });
+      const change = await perform(tx, def.name, actor, payload, { lockedCase, lockedMembership, lockedClock, lockedCounter, lockedInvitation, lockedOrg });
 
       faults.hit('after_change_before_audit');
       await audit(tx, {
         actor: req.actor, action: def.name, caseId: change.caseId, caseVersion: change.caseVersion,
-        targetType: change.targetType, targetId: change.targetId, result: 'ok', status: 200, reasonCode: null,
+        targetType: change.targetType, targetId: change.targetId, result: 'ok', status: 200, reasonCode: req.sample ? 'demo.sample' : null,
         reasonText: change.reason, before: change.before, after: change.after,
       });
       faults.hit('after_change_before_outbox');
       await tx.query(
-        `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at) VALUES ($1, $2, $3, $4, $5, now_demo())`,
-        [def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload)]);
+        `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id) VALUES ($1, $2, $3, $4, $5, now_demo(), $6)`,
+        [def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload), change.supplierOrgId ?? null]);
+      // The expiry sweep's own events: one audit and one outbox event each, with the system ("demo clock") as the actor.
+      for (const x of change.extras ?? []) {
+        await audit(tx, {
+          actor: SYSTEM, action: x.action, caseId: x.caseId, caseVersion: x.caseVersion, targetType: x.targetType, targetId: x.targetId,
+          result: 'ok', status: 200, reasonCode: 'system.demo_clock', reasonText: null, before: x.before, after: x.after,
+        });
+        await tx.query(
+          `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id) VALUES ($1, $2, $3, $4, $5, now_demo(), $6)`,
+          [x.outbox, x.caseId, x.caseVersion, x.targetId, JSON.stringify(x.outboxPayload), x.supplierOrgId]);
+      }
 
       const result: ApplyResult = {
         ok: true, action: def.name, caseId: change.caseId, caseVersion: change.caseVersion,
@@ -194,6 +223,8 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
 }
 
 async function perform(tx: Tx, action: string, actor: Actor, payload: Record<string, unknown>, locked: any): Promise<Change> {
+  const m2 = await performM2(tx, action, actor, payload, locked);
+  if (m2) return m2;
   switch (action) {
     case 'case.open': {
       const next = locked.lockedCounter.last_no + 1;
@@ -207,7 +238,7 @@ async function perform(tx: Tx, action: string, actor: Actor, payload: Record<str
         [id, actor.orgId, d.responsible, d.nextAction, actor.userId]);
       await tx.query(
         `INSERT INTO case_assignments (id, case_id, user_id, org_id, role, permissions, status, created_at)
-         VALUES (gen_random_uuid(), $1, $2, $3, 'buyer', ARRAY['case.view', 'case.cancel'], 'active', now_demo())`,
+         VALUES (gen_random_uuid(), $1, $2, $3, 'buyer', ARRAY['case.view', 'case.cancel', 'rfq.manage'], 'active', now_demo())`,
         [id, actor.userId, actor.orgId]);
       return {
         caseId: id, caseVersion: 1, targetType: 'case', targetId: id, targetVersion: 1, before: null,
@@ -250,20 +281,26 @@ async function perform(tx: Tx, action: string, actor: Actor, payload: Record<str
       };
     }
     case 'clock.advance': {
-      const hours = payload.hours; // a JSON number; the HTML form route converts its string first
-      if (typeof hours !== 'number' || !Number.isInteger(hours) || hours < 1 || hours > 240) {
-        throw new EngineError('invalid_input', 'hours must be a whole number from 1 to 240');
+      // JSON numbers; the HTML form route converts its strings first. Either whole hours, or whole minutes (sample story).
+      const hours = payload.hours; const minutes = payload.minutes;
+      const whole = (v: unknown, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max;
+      if (minutes !== undefined && hours !== undefined) throw new EngineError('invalid_input', 'Give hours or minutes, not both');
+      if (minutes !== undefined ? !whole(minutes, 14400) : !whole(hours, 240)) {
+        throw new EngineError('invalid_input', minutes !== undefined ? 'minutes must be a whole number from 1 to 14400' : 'hours must be a whole number from 1 to 240');
       }
+      const mins = minutes !== undefined ? (minutes as number) : (hours as number) * 60;
       const c = locked.lockedClock;
       const version = c.version + 1;
       const after = (await tx.query(
-        `UPDATE demo_clock SET current_at = current_at + make_interval(hours => $1), version = $2 WHERE id = 1 RETURNING current_at`,
-        [hours, version]))[0];
+        `UPDATE demo_clock SET current_at = current_at + make_interval(mins => $1), version = $2 WHERE id = 1 RETURNING current_at`,
+        [mins, version]))[0];
+      const extras: Extra[] = await sweep(tx);
       return {
         caseId: null, caseVersion: null, targetType: 'demo_clock', targetId: '1', targetVersion: version,
         before: { at: new Date(c.current_at).toISOString(), version: c.version },
-        after: { at: new Date(after.current_at).toISOString(), version }, reason: null,
-        outboxPayload: { hours }, result: { hours, at: new Date(after.current_at).toISOString() },
+        after: { at: new Date(after.current_at).toISOString(), version, expired: extras.length }, reason: null,
+        outboxPayload: minutes !== undefined ? { minutes } : { hours },
+        result: { ...(minutes !== undefined ? { minutes } : { hours }), at: new Date(after.current_at).toISOString(), expired: extras.length }, extras,
       };
     }
     default:

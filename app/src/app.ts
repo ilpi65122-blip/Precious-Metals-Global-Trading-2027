@@ -8,11 +8,14 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Db } from './db/db.js';
 import { loadActor, isActive, type Actor } from './engine/actor.js';
-import { canGlobal, canCase } from './engine/transitions.js';
+import { canGlobal, canCase, canQuote } from './engine/transitions.js';
 import { apply, resetDemo, auditDeniedRead, type ApplyRequest } from './engine/workflow.js';
 import { EngineError } from './engine/errors.js';
 import * as reads from './reads.js';
 import * as views from './web/views.js';
+import * as m2 from './reads-m2.js';
+import * as views2 from './web/views-m2.js';
+import { loadSample } from './engine/sample.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const COOKIE = 'pmgt_session';
@@ -97,7 +100,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (a.grants.includes('tower.view')) return reply.redirect('/tower', 303);
     if (a.orgKind === 'platform') return sendHtml(reply, views.placeholderDesk(await ctx(req)));
     const msg = (req.query as any).msg;
-    sendHtml(reply, views.deskPage(await ctx(req), await reads.listCases(db, a), randomUUID(), typeof msg === 'string' ? msg.slice(0, 200) : undefined));
+    sendHtml(reply, views.deskPage(await ctx(req), [...(await reads.listCases(db, a)), ...(await m2.supplierCases(db, a))], randomUUID(), typeof msg === 'string' ? msg.slice(0, 200) : undefined));
   });
   app.post('/desk/cases', async (req, reply) => {
     const a = requirePage(req, reply); if (!a) return;
@@ -114,12 +117,68 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       if (req.sessionState === 'ended') return sendHtml(reply, views.notFoundPage({ actor: null, can: null, clock: null, path: '' }), 404);
       return sendHtml(reply, views.notFoundPage({ actor: null, can: null, clock: null, path: '' }), 404);
     }
-    const found = await reads.getCase(db, req.actor, id);
-    if (!found) { await auditDeniedRead(db, identity(req.actor), 'case.view', 'case', id); return sendHtml(reply, views.notFoundPage(await ctx(req)), 404); }
-    const msg = (req.query as any).msg;
-    const timeline = await reads.caseAudit(db, req.actor, id);
-    sendHtml(reply, views.casePage(await ctx(req), found.c, canCase(req.actor, found.c.status, found.assignmentPerms), timeline, typeof msg === 'string' ? msg.slice(0, 200) : undefined));
+    const q = req.query as any;
+    return renderCase(req, reply, id, { message: typeof q.msg === 'string' ? q.msg.slice(0, 300) : undefined, info: typeof q.info === 'string' ? q.info.slice(0, 300) : undefined });
   });
+
+  /** The case page for whoever may see it: the buyer's page, a supplier's own slice, or 404 with a denied audit event. */
+  async function renderCase(req: FastifyRequest, reply: FastifyReply, id: string, o: { message?: string; info?: string; posted?: views2.Posted; status?: number } = {}) {
+    const actor = req.actor!;
+    const found = await reads.getCase(db, actor, id);
+    if (found) {
+      const can = canCase(actor, found.c.status, found.assignmentPerms);
+      const request = views2.requestSection(await ctx(req), found.c, can, await m2.buyerRequest(db, actor, id), o.posted, o.info);
+      return sendHtml(reply, views.casePage(await ctx(req), found.c, can, await reads.caseAudit(db, actor, id), o.message, request), o.status ?? 200);
+    }
+    const s = await m2.supplierCase(db, actor, id);
+    if (s) {
+      return sendHtml(reply, views2.supplierCasePage(await ctx(req), s, canQuote(actor, s.perms, s.state), await reads.caseAudit(db, actor, id), o.message, o.info, o.posted), o.status ?? 200);
+    }
+    await auditDeniedRead(db, identity(actor), 'case.view', 'case', id);
+    return sendHtml(reply, views.notFoundPage(await ctx(req)), 404);
+  }
+  const caseSeen = async (actor: Actor, id: string) => !!(await reads.getCase(db, actor, id)) || !!(await m2.supplierCase(db, actor, id));
+  const back = (id: string, key: 'msg' | 'info', text: string) => `/cases/${encodeURIComponent(id)}?${key}=${encodeURIComponent(text)}`;
+
+  /** A form post that runs one engine action on a case, then returns to the case page. */
+  function caseAction(path: string, build: (b: any, params: any) => { action: string; payload: Record<string, unknown>; info?: (r: any) => string | undefined; keepForm?: boolean }) {
+    app.post(path, async (req, reply) => {
+      const id = (req.params as any).id as string;
+      if (!req.actor) return sendHtml(reply, views.notFoundPage({ actor: null, can: null, clock: null, path: '' }), 404);
+      const b = (req.body ?? {}) as any;
+      const spec = build(b, req.params);
+      try {
+        const r = await apply(db, { caseId: id, action: spec.action, actor: identity(req.actor), expectedVersion: b.expectedVersion, payload: spec.payload });
+        const info = spec.info?.(r.result);
+        return reply.redirect(info ? back(id, 'info', info) : `/cases/${encodeURIComponent(id)}`, 303);
+      } catch (e) {
+        if (e instanceof EngineError && e.status !== 404) {
+          // Keep what the person typed: show the form again with the reason (nothing was saved).
+          if (spec.keepForm && e.code !== 'stale_version') return renderCase(req, reply, id, { message: e.message, posted: b, status: e.status });
+          return reply.redirect(back(id, 'msg', e.message), 303);
+        }
+        return pageError(req, reply, e);
+      }
+    });
+  }
+  const list = (v: unknown) => (v === undefined || v === '' ? [] : Array.isArray(v) ? v : [v]);
+  caseAction('/cases/:id/rfq', (b) => ({
+    action: b.do === 'publish' ? 'rfq.publish' : 'rfq.save', keepForm: true,
+    payload: { metal: b.metal, grossG: b.grossG, fineness: b.fineness, currency: b.currency, priceBasis: b.priceBasis, region: b.region,
+      deliveryFrom: b.deliveryFrom, deliveryTo: b.deliveryTo, quoteDeadline: b.quoteDeadline, decideBy: b.decideBy, invitees: list(b.invitees) },
+    info: (r) => (r.rfqStatus === 'draft' ? `Draft saved. Fine g ${r.fineG} (computed by the server).` : undefined),
+  }));
+  caseAction('/cases/:id/invitations', (b) => ({ action: 'invitation.add', payload: { supplierOrgId: b.supplierOrgId } }));
+  caseAction('/cases/:id/invitations/:iid/revoke', (b, p) => ({ action: 'invitation.revoke', payload: { invitationId: p.iid, reason: b.reason } }));
+  caseAction('/cases/:id/rfq/cancel', (b) => ({ action: 'rfq.cancel', payload: { reason: b.reason } }));
+  caseAction('/cases/:id/quote', (b) => ({
+    action: b.do === 'revise' ? 'quote.revise' : 'quote.submit', keepForm: true,
+    payload: { currency: b.currency, priceBasis: b.priceBasis, unitPrice: b.unitPrice, freight: b.freight, insurance: b.insurance, taxStatus: b.taxStatus, validUntil: b.validUntil },
+    info: (r) => `Revision ${r.revisionNo} submitted. Goods total ${m2.group(r.goodsTotal)} ${r.currency} (server).`
+      + (r.gaps.length ? ` ${r.gaps.length} ${r.gaps.length === 1 ? 'gap' : 'gaps'}: ${r.gaps.join(', ')}. Each blank will show as a gap to the buyer.` : ''),
+  }));
+  caseAction('/cases/:id/quote/withdraw', (b) => ({ action: 'quote.withdraw', payload: { reason: b.reason }, info: () => 'Quote withdrawn.' }));
+
   app.post('/cases/:id/cancel', async (req, reply) => {
     const id = (req.params as any).id as string;
     if (!req.actor) return sendHtml(reply, views.notFoundPage({ actor: null, can: null, clock: null, path: '' }), 404);
@@ -164,7 +223,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!(await towerGuard(req, reply))) return;
     const audit = await reads.towerAudit(db);
     const msg = (req.query as any).msg;
-    sendHtml(reply, views.towerPage(await ctx(req), await reads.towerCases(db), audit.deniedCount, audit.events.slice(0, 8), typeof msg === 'string' ? msg.slice(0, 200) : undefined));
+    const c = await ctx(req); const cases = await reads.towerCases(db);
+    const fresh = cases.length === 0 && !!c.clock && c.clock.day === 0 && c.clock.time < '14:00';
+    sendHtml(reply, views.towerPage(c, cases, audit.deniedCount, audit.events.slice(0, 8), typeof msg === 'string' ? msg.slice(0, 200) : undefined,
+      { sample: c.can?.loadSample ? views2.sampleForm(c, fresh) : undefined, orgs: c.can?.orgStatus ? views2.orgsCard(await m2.towerOrgs(db)) : undefined }));
   });
   app.get('/tower/audit', async (req, reply) => {
     if (!(await towerGuard(req, reply))) return;
@@ -179,6 +241,24 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const b = (req.body ?? {}) as any;
     try {
       await apply(db, { action: 'clock.advance', actor: identity(a), expectedVersion: b.expectedVersion, payload: { hours: /^\d+$/.test(String(b.hours ?? '')) ? Number(b.hours) : b.hours } });
+      return reply.redirect('/tower', 303);
+    } catch (e) {
+      if (e instanceof EngineError && e.status !== 404 && a.grants.includes('tower.view')) return reply.redirect(`/tower?msg=${encodeURIComponent(e.message)}`, 303);
+      return pageError(req, reply, e);
+    }
+  });
+  app.post('/tower/sample', async (req, reply) => {
+    const a = requirePage(req, reply); if (!a) return;
+    try { const r = await loadSample(db, identity(a)); return reply.redirect(`/tower?msg=${encodeURIComponent(`Sample story loaded: ${r.caseId}. Sign in as Ana, Ben or Cara to see it.`)}`, 303); } catch (e) {
+      if (e instanceof EngineError && e.status !== 404 && a.grants.includes('tower.view')) return reply.redirect(`/tower?msg=${encodeURIComponent(e.message)}`, 303);
+      return pageError(req, reply, e);
+    }
+  });
+  app.post('/tower/orgs/:orgId/status', async (req, reply) => {
+    const a = requirePage(req, reply); if (!a) return;
+    const b = (req.body ?? {}) as any;
+    try {
+      await apply(db, { action: b.do === 'reinstate' ? 'org.reinstate' : 'org.suspend', actor: identity(a), payload: { orgId: (req.params as any).orgId, reason: b.reason } });
       return reply.redirect('/tower', 303);
     } catch (e) {
       if (e instanceof EngineError && e.status !== 404 && a.grants.includes('tower.view')) return reply.redirect(`/tower?msg=${encodeURIComponent(e.message)}`, 303);
@@ -215,22 +295,65 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     });
     api.get('/clock', async () => reads.readClock(db));
     const pick = (c: reads.CaseView) => ({ id: c.id, status: c.status, responsible: c.responsible, nextAction: c.nextAction, deadline: c.deadline, version: c.version, gaps: c.gaps });
-    api.get('/cases', async (req) => ({ cases: (await reads.listCases(db, req.actor!)).map(pick) }));
+    api.get('/cases', async (req) => ({ cases: [...(await reads.listCases(db, req.actor!)), ...(await m2.supplierCases(db, req.actor!))].map(pick) }));
     api.get('/cases/:id', async (req, reply) => {
       const id = (req.params as any).id as string;
       const found = await reads.getCase(db, req.actor!, id);
-      if (!found) { await auditDeniedRead(db, identity(req.actor!), 'case.view', 'case', id); return notFoundJson(reply); }
-      return { case: pick(found.c), can: canCase(req.actor!, found.c.status, found.assignmentPerms) };
+      if (found) return { case: pick(found.c), can: canCase(req.actor!, found.c.status, found.assignmentPerms) };
+      const s = await m2.supplierCase(db, req.actor!, id);
+      if (s) return { case: pick(s.c), role: 'supplier', can: canQuote(req.actor!, s.perms, s.state) };
+      await auditDeniedRead(db, identity(req.actor!), 'case.view', 'case', id); return notFoundJson(reply);
     });
     api.get('/cases/:id/audit', async (req, reply) => {
       const id = (req.params as any).id as string;
-      if (!(await reads.getCase(db, req.actor!, id))) { await auditDeniedRead(db, identity(req.actor!), 'case.audit.view', 'case', id); return notFoundJson(reply); }
+      if (!(await caseSeen(req.actor!, id))) { await auditDeniedRead(db, identity(req.actor!), 'case.audit.view', 'case', id); return notFoundJson(reply); }
       return { events: await reads.caseAudit(db, req.actor!, id) };
     });
     api.get('/cases/:id/events', async (req, reply) => {
       const id = (req.params as any).id as string;
-      if (!(await reads.getCase(db, req.actor!, id))) { await auditDeniedRead(db, identity(req.actor!), 'case.events.view', 'case', id); return notFoundJson(reply); }
+      if (!(await caseSeen(req.actor!, id))) { await auditDeniedRead(db, identity(req.actor!), 'case.events.view', 'case', id); return notFoundJson(reply); }
       return { events: await reads.caseEvents(db, req.actor!, id) };
+    });
+    // m2: the request and the quotes. A supplier gets only its own slice; anything hidden is 404.
+    api.get('/cases/:id/rfq', async (req, reply) => {
+      const id = (req.params as any).id as string;
+      if (await reads.getCase(db, req.actor!, id)) {
+        const r = await m2.buyerRequest(db, req.actor!, id);
+        return { rfq: r.rfq, draftInvitees: r.draftInvitees,
+          invitations: r.invitations.map((i) => ({ id: i.id, supplierOrgId: i.supplierOrgId, supplier: i.supplier, status: i.status, label: i.label, version: i.version, revokeReason: i.revokeReason })) };
+      }
+      const s = await m2.supplierCase(db, req.actor!, id);
+      if (s) return { rfq: s.rfq, invitation: s.invitation };
+      await auditDeniedRead(db, identity(req.actor!), 'rfq.view', 'case', id); return notFoundJson(reply);
+    });
+    api.get('/cases/:id/quotes', async (req, reply) => {
+      const id = (req.params as any).id as string;
+      if (await reads.getCase(db, req.actor!, id)) {
+        const r = await m2.buyerRequest(db, req.actor!, id);
+        return { quotes: r.invitations.filter((i) => i.quote).map((i) => ({ ...i.quote!, supplier: i.supplier, invitationId: i.id, invitationStatus: i.status, label: i.label })) };
+      }
+      const s = await m2.supplierCase(db, req.actor!, id);
+      if (s) return { quotes: s.quote ? [s.quote] : [] };
+      await auditDeniedRead(db, identity(req.actor!), 'quotes.view', 'case', id); return notFoundJson(reply);
+    });
+    const byId = (path: string, kind: string, read: (a: Actor, id: string) => Promise<unknown>) => api.get(path, async (req, reply) => {
+      const id = (req.params as any).id as string;
+      const hit = /^[0-9a-f-]{36}$/i.test(id) ? await read(req.actor!, id) : null;
+      if (!hit) { await auditDeniedRead(db, identity(req.actor!), `${kind}.view`, kind, id); return notFoundJson(reply); }
+      return { [kind]: hit };
+    });
+    byId('/quotes/:id', 'quote', (a, id) => m2.quoteById(db, a, id));
+    byId('/revisions/:id', 'revision', (a, id) => m2.revisionById(db, a, id));
+    byId('/gaps/:id', 'gap', (a, id) => m2.gapById(db, a, id));
+    api.get('/tower/orgs', async (req, reply) => {
+      if (!req.actor!.grants.includes('tower.view')) { await auditDeniedRead(db, identity(req.actor!), 'tower.view', 'tower', null); return notFoundJson(reply); }
+      return { organizations: await m2.towerOrgs(db) };
+    });
+    api.post('/demo/sample', async (req, reply) => {
+      try { return { ok: true, ...(await loadSample(db, identity(req.actor!))) }; } catch (e) {
+        if (e instanceof EngineError) return reply.code(e.status).send(e.toJSON());
+        throw e;
+      }
     });
     api.get('/org/members', async (req, reply) => {
       if (!canGlobal(req.actor!).revokeMembers) await auditDeniedRead(db, identity(req.actor!), 'org.members.view', 'organization', req.actor!.orgId, 403);

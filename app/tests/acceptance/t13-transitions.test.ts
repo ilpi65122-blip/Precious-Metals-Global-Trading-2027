@@ -194,7 +194,7 @@ describe('T13 can{} flags and buttons follow the same table', () => {
       const c = await t.as(p);
       const r = await c.get('/api/me');
       expect(r.status).toBe(200);
-      expect(r.json().can).toEqual(EXPECTED_CAN[p]);
+      expect(r.json().can).toMatchObject(EXPECTED_CAN[p]);
     });
 
     it(`/desk shows "Open a new case" only when can.openCase (${p}: ${EXPECTED_CAN[p].openCase}) [contract 4 /desk; instruction Design]`, async () => {
@@ -247,11 +247,11 @@ describe('T13 can{} flags and buttons follow the same table', () => {
 
   it('the case page shows the cancel form only while Draft, and can.cancel follows [contract 3 /api/cases/:id, 4 /cases/:id]', async () => {
     const ana = await t.as('ana');
-    expect((await ana.get(`/api/cases/${CASE_1}`)).json().can).toEqual({ cancel: true });
+    expect((await ana.get(`/api/cases/${CASE_1}`)).json().can).toMatchObject({ cancel: true });
     expect((await ana.get(`/cases/${CASE_1}`)).body).toContain(`/cases/${CASE_1}/cancel`);
     const r = await ana.postForm(`/cases/${CASE_1}/cancel`, { expectedVersion: '1', reason: 'synthetic' });
     expect(r.status).toBe(303);
-    expect((await ana.get(`/api/cases/${CASE_1}`)).json().can).toEqual({ cancel: false });
+    expect((await ana.get(`/api/cases/${CASE_1}`)).json().can).toMatchObject({ cancel: false });
     const page = await ana.get(`/cases/${CASE_1}`);
     expect(page.body).toContain('Cancelled');
     expect(page.body).not.toContain(`/cases/${CASE_1}/cancel`);

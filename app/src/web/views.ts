@@ -8,10 +8,10 @@ import { clockLabel, type CaseView, type ClockView, type MemberView } from '../r
 export interface PageCtx { actor: Actor | null; can: GlobalCan | null; clock: ClockView | null; path: string }
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-const when = (ctx: PageCtx, iso?: string | null) => (iso && ctx.clock ? clockLabel(new Date(ctx.clock.epoch), new Date(iso)).label : '—');
+export const when = (ctx: PageCtx, iso?: string | null) => (iso && ctx.clock ? clockLabel(new Date(ctx.clock.epoch), new Date(iso)).label : '—');
 
 /** Decorative hallmark seal: a slowly turning ring of words around a monogram. */
-function seal(words = 'SYNTHETIC DEMO · INVITED QUOTES · PRIVATE BY DESIGN · '): Safe {
+export function seal(words = 'SYNTHETIC DEMO · INVITED QUOTES · PRIVATE BY DESIGN · '): Safe {
   return html`<div class="seal" aria-hidden="true"><svg viewBox="0 0 120 120">
     <defs><path id="sealpath" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/>
       <radialGradient id="sealg" cx="35%" cy="30%"><stop offset="0" stop-color="#F7DFA8"/><stop offset=".55" stop-color="#C99A4E"/><stop offset="1" stop-color="#6E4A1A"/></radialGradient></defs>
@@ -32,7 +32,7 @@ const DUST = Array.from({ length: 18 }, (_, i) => {
 }).join('');
 const VAULT = `<div class="vault" aria-hidden="true"><span class="vg v1"></span><span class="vg v2"></span><span class="vg v3"></span><span class="dial"><i></i><i></i><i></i></span><span class="dust">${DUST}</span></div>`;
 
-function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage?: boolean } = {}): string {
+export function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage?: boolean } = {}): string {
   const a = ctx.actor;
   const nav: Array<[string, string]> = [];
   if (a && ctx.can) {
@@ -59,8 +59,8 @@ function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage?: bool
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E161C">
-<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=3d5"><link rel="stylesheet" href="/static/vault.css?v=3d5">
-<script src="/static/light.js?v=3d5" defer></script></head>
+<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m2a"><link rel="stylesheet" href="/static/vault.css?v=m2a">
+<script src="/static/light.js?v=m2a" defer></script></head>
 <body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${VAULT}${top}
 <main id="main" tabindex="-1" class="${opts.publicPage ? '' : 'work'}">${body}</main>
 <footer><div class="wrap"><span>Synthetic demo with fictional people, organizations and cases. No real data, prices, trades or messages.${opts.publicPage ? '' : ' Local only.'}</span>
@@ -68,16 +68,16 @@ function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage?: bool
 </body></html>`;
 }
 
-const statusTag = (s: string) => html`<span class="status status-${s.replace(/\s+/g, '-')}">${s}</span>`;
+export const statusTag = (s: string) => html`<span class="status status-${s.replace(/\s+/g, '-')}">${s}</span>`;
 
-export function ribbon(c: CaseView): Safe {
+export function ribbon(c: CaseView, ctx?: PageCtx): Safe {
   const sep = html`<span class="sep" aria-hidden="true">·</span>`;
   return html`<div class="ribbon" role="status" aria-label="Case ribbon" data-testid="ribbon">
     <span>${c.id}</span>${sep}${statusTag(c.status)}${sep}<span>${c.responsible}</span>${sep}
-    <span>${c.nextAction}</span>${sep}<span>${c.deadline ?? '—'}</span>${sep}<span>v${c.version}</span>${sep}<span>gaps ${c.gaps}</span></div>`;
+    <span>${c.nextAction}</span>${sep}<span>${ctx ? when(ctx, c.deadline) : c.deadline ?? '—'}</span>${sep}<span>v${c.version}</span>${sep}<span>gaps ${c.gaps}</span></div>`;
 }
 
-const ICON = {
+export const ICON = {
   lock: new Safe('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'),
   scale: new Safe('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M5 21h14M6 7h12M6 7l-3 7a3 3 0 0 0 6 0L6 7zm12 0-3 7a3 3 0 0 0 6 0l-3-7z"/></svg>'),
   gap: new Safe('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h6M14 6h6M4 12h16M4 18h4M12 18h8"/><circle cx="12" cy="6" r="1.5"/></svg>'),
@@ -87,14 +87,14 @@ const ICON = {
 export function publicPage(ctx: PageCtx): string {
   const steps: Array<[string, string, string, string]> = [
     ['Open a case', 'A buyer opens a case. Every later step hangs on it: status, who acts next, version and an audit trail.', 'built', 'Built (m1)'],
-    ['Request and invite', 'The buyer describes the lot (mass, fineness, delivery, deadlines) and invites named suppliers.', 'next', 'Comes in m2'],
-    ['Quote in private', 'Each supplier quotes privately. Nobody sees another supplier, their price or the invitation list.', 'next', 'Comes in m2'],
+    ['Request and invite', 'The buyer describes the lot (mass, fineness, delivery, deadlines) and invites named suppliers.', 'built', 'Built (m2)'],
+    ['Quote in private', 'Each supplier quotes privately. Nobody sees another supplier, their price or the invitation list.', 'built', 'Built (m2)'],
     ['Compare and correct', 'Like-for-like comparison. Missing costs show as gaps, never as zero; the buyer can ask for a correction.', 'next', 'Comes in m3'],
     ['Open a discussion', 'The buyer opens one private discussion with one supplier. It is not an order and moves no money.', 'next', 'Comes in m4'],
   ];
   const workspaces: Array<[string, string, string, string]> = [
-    ['Buyer desk', 'Cases, requests, comparison and the decision to open a discussion.', 'built', 'm1: trade desk'],
-    ['Supplier desk', 'Invitations and the supplier\'s own quotes. Never competitors.', 'built', 'm1: empty desk'],
+    ['Buyer desk', 'Cases, requests, comparison and the decision to open a discussion.', 'built', 'm2: requests and quotes'],
+    ['Supplier desk', 'Invitations and the supplier\'s own quotes. Never competitors.', 'built', 'm2: invitations and own quotes'],
     ['Deal room', 'One private room per request: thread, agenda, private notes.', 'next', 'm4'],
     ['Organization console', 'Members of one\'s own organization; revoke access.', 'built', 'm1: minimal'],
     ['Operations desk', 'Control tower with case metadata only.', 'built', 'm1: control tower'],
@@ -165,7 +165,7 @@ export function publicPage(ctx: PageCtx): string {
         <figure class="show wide"><div class="show-stage pour-stage" aria-hidden="true">
             <div class="mould"><span class="melt"></span>
               <ol class="marks"><li>Open case</li><li>Request</li><li>Private quotes</li><li>Compare</li><li>Discussion</li></ol></div></div>
-          <figcaption><b>The pour.</b> A case fills step by step, like a mould. In the demo only the first step is built so far (m1).</figcaption></figure>
+          <figcaption><b>The pour.</b> A case fills step by step, like a mould. In the demo the first three steps are built so far (m1, m2).</figcaption></figure>
       </div>
     </div></section>
 
@@ -174,7 +174,7 @@ export function publicPage(ctx: PageCtx): string {
       <h2 id="h-private">The rules live in the server and the database, not in the screens.</h2>
       <div class="feature-grid">
         <article class="feature reveal"><div class="icon">${ICON.lock}</div><h3>Each offer stays private</h3>
-          <p>A supplier sees only its own quote. Hidden records answer "not found", so they cannot even be guessed.</p><span class="chip next">Quotes come in m2</span></article>
+          <p>A supplier sees only its own quote. Hidden records answer "not found", so they cannot even be guessed.</p><span class="chip built">Built (m2)</span></article>
         <article class="feature reveal"><div class="icon">${ICON.gap}</div><h3>Missing costs are gaps</h3>
           <p>A blank freight, insurance or tax line is shown as a gap and never counted as zero. No total until it is known.</p><span class="chip next">Comes in m3</span></article>
         <article class="feature reveal"><div class="icon">${ICON.scale}</div><h3>Like for like</h3>
@@ -215,7 +215,7 @@ export function publicPage(ctx: PageCtx): string {
 
     <section class="section" aria-labelledby="h-road"><div class="wrap">
       <p class="eyebrow">Build roadmap</p><h2 id="h-road">Where the demo stands.</h2>
-      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm1' ? 'now' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm1' ? 'Now · ' : ''}${d}</small></li>`)}</ol>
+      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm2' ? 'now' : n === 'm1' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm2' ? 'Now · ' : n === 'm1' ? 'Built · ' : ''}${d}</small></li>`)}</ol>
     </div></section>
 
     <section class="section" id="contact" aria-labelledby="h-contact" style="padding-bottom:4rem"><div class="wrap">
@@ -267,8 +267,8 @@ export function deskPage(ctx: PageCtx, cases: CaseView[], idemKey: string, messa
     <section class="pagehead">${seal('TRADE DESK · ' + a.orgName.toUpperCase() + ' · ')}
       <p class="eyebrow">Trade desk · ${a.orgName} (${a.orgLetter})</p>
       <h1>${greeting(ctx)}, ${a.short}.</h1>
-      <p class="lede">${isBuyer ? 'Open a case to start. Requests, private quotes and comparison arrive in the next builds.'
-        : 'Cases you are invited to will appear here. Invitations and quotes arrive in m2.'}</p>
+      <p class="lede">${isBuyer ? 'Open a case, write the request, invite suppliers and read their private quotes. Comparison arrives in m3.'
+        : 'Cases you are invited to appear here. You see your own quote only, never another supplier.'}</p>
       ${isBuyer ? html`<form method="post" action="/desk/cases" class="actions">
         <input type="hidden" name="idempotencyKey" value="${idemKey}">
         <button type="submit">Open a new case as ${a.orgName} (${a.orgLetter})</button></form>` : ''}
@@ -276,27 +276,26 @@ export function deskPage(ctx: PageCtx, cases: CaseView[], idemKey: string, messa
     ${message ? html`<div class="alert" role="alert">${message}</div>` : ''}
     <div class="tiles">
       <div class="tile"><span class="k">Your cases</span><span class="n">${cases.length}</span><span class="s">visible to you</span></div>
-      <div class="tile"><span class="k">Draft</span><span class="n">${n('Draft')}</span><span class="s">waiting for a request</span></div>
-      <div class="tile"><span class="k">Cancelled</span><span class="n">${n('Cancelled')}</span><span class="s">final</span></div>
-      <div class="tile"><span class="k">Open gaps</span><span class="n">${cases.reduce((s, c) => s + c.gaps, 0)}</span><span class="s">from m3</span></div>
+      <div class="tile"><span class="k">${isBuyer ? 'Draft' : 'To quote'}</span><span class="n">${isBuyer ? n('Draft') : n('Invited to quote')}</span><span class="s">${isBuyer ? 'waiting for a request' : 'waiting for your quote'}</span></div>
+      <div class="tile"><span class="k">${isBuyer ? 'Quotes in' : 'Under review'}</span><span class="n">${isBuyer ? n('Quotes under review') : n('Quote under review')}</span><span class="s">${isBuyer ? 'under review' : 'with the buyer'}</span></div>
+      <div class="tile"><span class="k">Open gaps</span><span class="n">${cases.reduce((s, c) => s + c.gaps, 0)}</span><span class="s">${isBuyer ? 'not stated by suppliers' : 'blanks in your quotes'}</span></div>
     </div>
     <div class="grid cols-2">
       <div>
         <h2>Cases</h2>
         ${cases.length === 0 ? html`<p class="empty" data-testid="no-cases">No cases</p>` : html`
         <div class="table-wrap"><table class="data"><caption class="sr-only">Your cases</caption>
-          <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Responsible</th><th scope="col">Next action</th><th scope="col">Gaps</th></tr></thead>
+          <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Responsible</th><th scope="col">Next action</th><th scope="col">Deadline</th><th scope="col">Gaps</th></tr></thead>
           <tbody>${cases.map((c) => html`<tr>
             <td data-label="Case"><a class="case-link" href="/cases/${c.id}">${c.id}</a></td><td data-label="Status">${statusTag(c.status)}</td>
-            <td data-label="Responsible">${c.responsible}</td><td data-label="Next action">${c.nextAction}</td><td data-label="Gaps">${c.gaps}</td></tr>`)}
+            <td data-label="Responsible">${c.responsible}</td><td data-label="Next action">${c.nextAction}</td><td data-label="Deadline">${when(ctx, c.deadline)}</td><td data-label="Gaps">${c.gaps}</td></tr>`)}
           </tbody></table></div>`}
       </div>
       <aside>
         <div class="card"><h3>What you can do here</h3>
-          <ul class="checks">${isBuyer ? html`<li>Open and cancel your own cases</li>` : html`<li>See cases you are assigned to</li>`}
+          <ul class="checks">${isBuyer ? html`<li>Open a case, write and publish a request</li><li>Invite approved suppliers; revoke an invitation</li><li>Read each private quote and its gaps</li>` : html`<li>See the cases you are invited to</li><li>Quote, revise before the deadline, or withdraw</li>`}
             <li>See your organization's actions on your cases</li></ul></div>
         <div class="card"><h3>Coming next</h3>
-          <p class="note"><span class="chip next">m2</span> Requests, invitations and private quotes</p>
           <p class="note"><span class="chip next">m3</span> Comparison with gaps and corrections</p>
           <p class="note"><span class="chip next">m4</span> One private discussion room</p>
           <p class="note" style="margin:0"><span class="chip later">m5</span> JARVIS: not built yet (m5).</p></div>
@@ -313,17 +312,18 @@ export function placeholderDesk(ctx: PageCtx): string {
 
 const LIFECYCLE = ['Draft', 'Request issued', 'Quotes under review', 'Discussion open', 'Closed'];
 
-export function casePage(ctx: PageCtx, c: CaseView, can: { cancel: boolean }, timeline: any[], message?: string): string {
+export function casePage(ctx: PageCtx, c: CaseView, can: { cancel: boolean }, timeline: any[], message?: string, request?: Safe): string {
   const a = ctx.actor!;
   const ended = !LIFECYCLE.includes(c.status);
   const idx = LIFECYCLE.indexOf(c.status);
   return page(c.id, html`
     <div class="ingot-stage"><section class="ingot" aria-labelledby="case-title"><p class="over">Case · ${c.buyerOrg ?? ''}</p>
       <h1 id="case-title">${c.id}</h1><p class="stamp">${c.status} · version ${c.version} · opened ${when(ctx, c.createdAt)} by ${c.openedBy ?? '—'}</p></section></div>
-    ${ribbon(c)}
+    ${ribbon(c, ctx)}
     ${message ? html`<div class="alert" role="alert">${message}</div>` : ''}
     <ol class="rail" aria-label="Case lifecycle">${LIFECYCLE.map((s, i) => html`<li class="${i === idx ? 'now' : i < idx ? 'done' : ''}" ${i === idx ? new Safe('aria-current="step"') : ''}>${s}<small>${i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm2–m3' : 'm4'}</small></li>`)}</ol>
     ${ended ? html`<p class="info">This case is ${c.status.toLowerCase()}: final, no further steps.</p>` : ''}
+    ${request ?? ''}
     <div class="grid cols-2">
       <div>
         <div class="card"><h2>Case details</h2><dl class="facts">
@@ -331,7 +331,8 @@ export function casePage(ctx: PageCtx, c: CaseView, can: { cancel: boolean }, ti
           <dt>Responsible</dt><dd>${c.responsible}</dd>
           <dt>Next action</dt><dd>${c.nextAction}</dd>
           <dt>Opened</dt><dd>${when(ctx, c.createdAt)} by ${c.openedBy ?? '—'}</dd>
-          <dt>Request terms</dt><dd>None yet. The request (lot, delivery, deadlines, invitations) comes in m2.</dd>
+          <dt>Deadline</dt><dd>${when(ctx, c.deadline)}</dd>
+          <dt>Open gaps</dt><dd>${c.gaps}</dd>
         </dl></div>
         ${can.cancel ? html`<form method="post" action="/cases/${c.id}/cancel" class="card">
           <h2>Cancel this case</h2><p class="note">A cancelled case is final.</p>
@@ -377,7 +378,7 @@ export function orgPage(ctx: PageCtx, members: MemberView[], message?: string, i
     <p class="note">Their cases stay; their case assignments end in the same step.</p>`, ctx);
 }
 
-export function towerPage(ctx: PageCtx, cases: any[], deniedCount: number, recent: any[], message?: string): string {
+export function towerPage(ctx: PageCtx, cases: any[], deniedCount: number, recent: any[], message?: string, extra?: { sample?: Safe; orgs?: Safe }): string {
   const stalled = cases.filter((c) => c.stalled).length;
   return page('Control tower', html`
     <section class="pagehead">${seal('CONTROL TOWER · METADATA ONLY · ')}
@@ -397,7 +398,7 @@ export function towerPage(ctx: PageCtx, cases: any[], deniedCount: number, recen
         <div class="table-wrap"><table class="data"><caption class="sr-only">Case metadata</caption>
           <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Responsible</th><th scope="col">Deadline</th><th scope="col">Gaps</th><th scope="col">Stalled</th></tr></thead>
           <tbody>${cases.map((c) => html`<tr><td data-label="Case"><strong>${c.caseId}</strong></td><td data-label="Status">${statusTag(c.status)}</td>
-            <td data-label="Responsible">${c.responsible}</td><td data-label="Deadline">${c.deadline ?? '—'}</td>
+            <td data-label="Responsible">${c.responsible}</td><td data-label="Deadline">${when(ctx, c.deadline)}</td>
             <td data-label="Gaps">${c.gaps}</td><td data-label="Stalled">${c.stalled ? 'yes' : 'no'}</td></tr>`)}</tbody></table></div>`}
         <div class="card"><h3>Recent activity (metadata)</h3>
           ${recent.length === 0 ? html`<p class="note">No events yet.</p>` : html`<ol class="timeline">${recent.map((e) => html`<li class="${e.result === 'denied' ? 'denied' : ''}"><span class="t">${when(ctx, e.at)}</span>${e.actor} (${e.actorOrg}) · ${e.action}${e.caseId ? html` · ${e.caseId}` : ''} · ${e.result}</li>`)}</ol>`}</div>
@@ -410,10 +411,12 @@ export function towerPage(ctx: PageCtx, cases: any[], deniedCount: number, recen
             <div><label for="hours">Move the clock forward (hours)</label>
             <select id="hours" name="hours"><option value="1">1 hour</option><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="48">48 hours</option></select></div>
             <button type="submit">Move clock forward</button></form>
+          ${extra?.sample ?? ''}
           <form method="post" action="/tower/reset" style="margin-top:1.2rem">
             <p class="note">Reset drops and rebuilds the demo database from the seed. The audit history does not survive a reset.</p>
             <button type="submit" class="danger">Reset the demo to the seed</button></form>
         </section>
+        ${extra?.orgs ?? ''}
         <div class="card"><h3>JARVIS health</h3>
           <p class="note">JARVIS: not built yet (m5). Events behind, drafts pending, pause and resume: not built yet (m5).</p></div>
       </aside>

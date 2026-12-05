@@ -25,10 +25,21 @@
   const release = (el) => { el.classList.remove('lit'); ['--rx', '--ry'].forEach((p) => el.style.removeProperty(p)); };
   addEventListener('pointermove', (e) => {
     x = e.clientX; y = e.clientY;
-    const t = e.target instanceof Element ? e.target.closest(SURFACES) : null;
+    let t = e.target instanceof Element ? e.target.closest(SURFACES) : null;
+    if (t && (t.matches('form') || t.querySelector('form'))) t = null; // never tilt something a person types into
     if (t !== lit) { if (lit) release(lit); lit = t; if (lit) lit.classList.add('lit'); }
     root.classList.add('spot-on');
     if (!queued) { queued = true; requestAnimationFrame(paint); }
   }, { passive: true });
   document.addEventListener('pointerleave', () => { root.classList.remove('spot-on'); if (lit) { release(lit); lit = null; } });
+})();
+
+// Request form: the publish button names how many suppliers are ticked (works without motion too).
+(() => {
+  const out = document.querySelector('[data-invite-count]');
+  if (!out) return;
+  const boxes = [...document.querySelectorAll('[data-invite]')];
+  const paint = () => { out.textContent = String(boxes.filter((b) => b.checked).length); };
+  boxes.forEach((b) => b.addEventListener('change', paint));
+  paint();
 })();

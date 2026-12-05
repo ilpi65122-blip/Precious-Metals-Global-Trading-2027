@@ -1,8 +1,8 @@
-# Data model (m1 Spine)
+# Data model (m1 Spine + m2 Requests and quotes)
 
 SYNTHETIC DEMO. All people, organizations and cases are synthetic. Source of the design:
-`milestones/m0-demo-design/DESIGN-REVIEW.md` 4.3 (database rules). Only the m1 part is built.
-Requests, invitations, quotes, revisions, gaps, rooms and JARVIS tables come in m2 to m5.
+`milestones/m0-demo-design/DESIGN-REVIEW.md` 4.3 (database rules). m1 and m2 are built (m2: section "m2 tables" below).
+Comparison snapshots, rooms and JARVIS tables come in m3 to m5.
 
 Migrations: `app/migrations/NNN_name.up.sql` and `NNN_name.down.sql`, applied in order by
 `npm run migrate` (and by `npm run demo`), recorded in `schema_migrations`.
@@ -24,9 +24,8 @@ Migrations: `app/migrations/NNN_name.up.sql` and `NNN_name.down.sql`, applied in
 | `demo_clock` | `id = 1 PK`, `epoch` (D0 00:00), `current_at`, `version int` | `now_demo()` returns `current_at`; seed starts at D0 09:00 |
 | `schema_migrations` | `name PK`, `applied_at` | Migration bookkeeping only |
 
-Decimal units: no amounts or masses are stored in m1. The column types of design review 4.3
-(`numeric(14,3)` grams, `numeric(5,1)` ‰, `numeric(20,2)` totals, `numeric(20,4)` unit prices) arrive with
-the tables that use them in m2. No `real` / `double precision` column exists (checked by a test).
+Decimal units: amounts and masses arrive in m2 with the column types of design review 4.3
+(`numeric(14,3)` grams, `numeric(5,1)` ‰, `numeric(20,2)` totals, `numeric(20,4)` unit prices). No `real` / `double precision` column exists (checked by a test).
 
 Time: every timestamp the engine writes comes from `now_demo()`. The header shows `Clock D[n] HH:MM`,
 where `n` = whole days since `demo_clock.epoch`.
@@ -53,6 +52,40 @@ and sets `app.user_id` and `app.org_id` with `set_config(..., true)`.
 
 Policies call `app_can_see_case(case_id)`, a `SECURITY DEFINER` function, to avoid policy recursion.
 The roles are cluster-wide (PostgreSQL) and created by the first migration if missing.
+
+## m2 tables (migration `003_rfq_quotes`)
+
+| Table | Key columns | Rules (constraints and triggers) |
+|---|---|---|
+| `rfqs` | `id uuid PK`, `case_id UNIQUE` (one request per case, D-1), `buyer_org_id`, `number` (`RFQ-NNNN`), `status` (`draft`, `open`, `closed_selected`, `expired`, `cancelled`, `superseded`), `metal`, `gross_g numeric(14,3)`, `fineness numeric(5,1)`, `fine_g numeric(14,3)`, `currency`, `price_basis`, `region`, `delivery_from`, `delivery_to`, `quote_deadline`, `decide_by`, `published_at` | `CHECK gross_g > 0`; `CHECK fineness > 0 AND fineness <= 1000`; `CHECK fine_g = round(gross_g * fineness / 1000, 3)`; `CHECK quote_deadline < decide_by`; `CHECK delivery_from <= delivery_to`; `UNIQUE (id, currency)` (target of the currency FK) |
+| `rfq_draft_invitees` | `(rfq_id, supplier_org_id) PK` | The buyer's ticks before publishing; emptied at publish. Buyer only |
+| `invitations` | `id uuid PK`, `rfq_id`, `case_id`, `supplier_org_id`, `status` (`active`, `quoted`, `closed`, `revoked`), `version int`, `invited_at`, `invited_by`, `revoked_at`, `revoke_reason` | `UNIQUE (rfq_id, supplier_org_id)` (one invitation per supplier); insert trigger: request `open`, before the quote deadline, organization `approved` and `trading`, not the buyer's own |
+| `quotes` | `id uuid PK`, `invitation_id UNIQUE` (one quote per invitation), `rfq_id`, `case_id`, `supplier_org_id`, `status` (`under_review`, `correction_requested`, `withdrawn`, `expired`, `selected`, `not_selected`), `current_revision_no`, `ended_at` | |
+| `quote_revisions` | `id uuid PK`, `quote_id`, `revision_no`, `rfq_id`, `currency`, `price_basis`, `unit_price numeric(20,4)`, `goods_total numeric(20,2)`, `freight numeric(20,2) NULL`, `insurance NULL`, `tax_status NULL`, `valid_until`, `submitted_at`, `submitted_by` | `UNIQUE (quote_id, revision_no)`; `FK (rfq_id, currency) → rfqs (id, currency)`; insert trigger: organization approved, submitter an active member, request open, quote not ended, revision window (free until the quote deadline; after it only for `correction_requested`, until decide-by), price basis = the request's; triggers refuse `UPDATE` and `DELETE` (immutable) |
+| `gaps` | `id uuid PK`, `revision_id`, `quote_id`, `case_id`, `supplier_org_id`, `field` (`freight`, `insurance`, `tax`), `status` (`open`, `closed_by_revision`, `acknowledged_into_room`) | `UNIQUE (revision_id, field)`: one row per blank. NULL in a revision = not stated, never zero |
+
+Also changed by 003: `outbox_events.supplier_org_id` (who an event is about; null = about the case in general);
+`case_assignments.permissions` may hold `rfq.manage` and `quote.submit`; `platform_grants.permission` may be `org.status`
+(seeded for Priya).
+
+Views added: `supplier_cases` (`case_id`, `created_at`, `buyer_name`, `buyer_letter`, `buyer_person`; only cases where
+the reader's organization holds a non-revoked invitation and the reader has an active assignment), `org_metadata`
+(`id`, `letter`, `name`, `kind`, `status`; operator only). `case_metadata.responsible` reads `Invited suppliers` while a
+case is `Request issued`.
+
+Row-level security added (role `pmgt_app`; helper functions `app_is_buyer(case_id)`, `app_is_invited(case_id)`):
+
+| Table | A reader sees a row when |
+|---|---|
+| `cases` | the reader's organization is the buyer and the reader has an active assignment. **A supplier never reads the case row** (its status, version and gap count would reveal other suppliers); it reads `supplier_cases` |
+| `case_assignments` | on a case the reader can see: own organization's rows, or all rows for the buyer |
+| `rfqs` | buyer; or invited (not revoked) and the request is not a draft |
+| `rfq_draft_invitees` | buyer only |
+| `invitations` | buyer; or `supplier_org_id = app.org_id`, not revoked, reader assigned |
+| `quotes`, `quote_revisions`, `gaps` | buyer; or `supplier_org_id = app.org_id` and still invited |
+| `outbox_events` | on a case the reader can see, and `supplier_org_id` is null, the reader's own organization, or the reader is the buyer |
+
+The operator role has no grant on any m2 table.
 
 ## Reset
 

@@ -40,5 +40,7 @@ export async function loadActor(tx: Tx, userId: string, orgId: string): Promise<
 }
 
 export function isActive(a: Actor | null): a is Actor {
-  return !!a && a.membershipStatus === 'active' && a.orgStatus === 'approved';
+  // m2: a suspended organization's people stay signed in (they can read), but hold no permission and every
+  // action is refused with "Supplier organization not active" (gate G-Eligibility, T25).
+  return !!a && a.membershipStatus === 'active';
 }

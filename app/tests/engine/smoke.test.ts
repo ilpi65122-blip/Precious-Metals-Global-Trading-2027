@@ -20,7 +20,7 @@ describe('smoke: the m1 walkthrough through the HTTP routes', () => {
     expect(open.status).toBe(200);
     expect(open.json().caseId).toBe('PMGT-2027-001');
     const page = await ana.get('/cases/PMGT-2027-001');
-    expect(page.body).toContain('Publish request (comes in m2)');
+    expect(page.body).toContain('Publish request');
     expect(page.body).toContain('v1');
     const second = await ana.postForm('/desk/cases', { idempotencyKey: 'k1' });
     expect(second.headers.location).toBe('/cases/PMGT-2027-002');
