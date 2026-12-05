@@ -66,9 +66,6 @@ html.spot-on::after { opacity: 1; }
 @keyframes rock { 0% { transform: rotateX(8deg) rotateZ(-1.2deg); } 50% { transform: rotateX(4deg) rotateZ(.6deg) translateY(-8px); } 100% { transform: rotateX(6deg) rotateZ(1.4deg) translateY(-4px); } }
 @keyframes plate-glint { 0%, 55% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
 .plate3d figcaption { display: table; margin: .8rem 0 0 auto; font-size: .85rem; color: var(--ivory); background: rgba(14,22,28,.85); padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--line); }
-.stage3d .seal { position: absolute; left: -58px; top: 34%; width: 116px; height: 116px; z-index: 3; filter: drop-shadow(0 18px 24px rgba(0,0,0,.6));
-  animation: rise 1.2s var(--ease) .9s both, seal-bob 6s ease-in-out 2s infinite alternate; }
-@keyframes seal-bob { to { transform: translateY(-10px) rotate(-6deg); } }
 
 /* Hallmark punches: five shaped marks stamped in one after another, like marks struck into a bar */
 .punches { list-style: none; display: flex; flex-wrap: wrap; gap: .55rem; margin: .4rem 0 0; padding: 0; position: relative; z-index: 2; }
@@ -142,11 +139,11 @@ html.spot-on::after { opacity: 1; }
 @keyframes pour { 0% { transform: scaleX(0); opacity: 1; } 75% { transform: scaleX(1); opacity: 1; } 92% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
 .marks { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
 .marks li { display: grid; place-items: center; font: 800 clamp(.62rem, 1.1vw, .85rem)/1.1 var(--font); letter-spacing: .1em; text-transform: uppercase; text-align: center;
-  color: rgba(250,248,243,.4); border-right: 1px dashed rgba(233,194,122,.25); animation: mark-lit 9s linear infinite; }
+  color: rgba(250,248,243,.85); text-shadow: 0 1px 2px #000; border-right: 1px dashed rgba(233,194,122,.25); animation: mark-lit 9s linear infinite; }
 .marks li:last-child { border-right: 0; }
 .marks li:nth-child(1) { animation-delay: 0s; } .marks li:nth-child(2) { animation-delay: 1.35s; } .marks li:nth-child(3) { animation-delay: 2.7s; }
 .marks li:nth-child(4) { animation-delay: 4.05s; } .marks li:nth-child(5) { animation-delay: 5.4s; }
-@keyframes mark-lit { 0%, 8% { color: rgba(250,248,243,.4); text-shadow: none; } 14%, 80% { color: #2A1D08; text-shadow: 0 1px 0 rgba(255,255,255,.5); } 100% { color: rgba(250,248,243,.4); } }
+@keyframes mark-lit { 0%, 8% { color: rgba(250,248,243,.85); text-shadow: 0 1px 2px #000; } 14%, 80% { color: #2A1D08; text-shadow: 0 1px 0 rgba(255,255,255,.5); } 100% { color: rgba(250,248,243,.85); text-shadow: 0 1px 2px #000; } }
 
 /* ---------- Sign-in: a gold assay tag hanging on a cord, swinging gently ---------- */
 .signin-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 2.5rem; align-items: center; margin-bottom: 1.5rem; }
@@ -212,7 +209,7 @@ html.spot-on::after { opacity: 1; }
 /* Scroll-driven 3D entrances where the browser supports them (content is visible without them) */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .reveal, .show, .section .wrap > h2, main.work .grid > * > .card, main.work .table-wrap {
+    .reveal, .show, .section .wrap > h2, main.work .grid > * > .card {
       animation: scroll3d linear backwards; animation-timeline: view(); animation-range: entry 0% entry 75%; }
     @keyframes scroll3d { from { opacity: 0; transform: perspective(1000px) translateY(60px) rotateX(16deg) scale(.96); } to { opacity: 1; transform: none; } }
   }
@@ -234,9 +231,11 @@ html.spot-on::after { opacity: 1; }
   .punches { margin-top: .6rem; }
   .punches li { animation-delay: .3s !important; }
   .plate3d figcaption { display: block; border-radius: 10px; }
-  .stage3d .seal { display: none; }
   .pour-stage { aspect-ratio: 16 / 9; }
-  .marks li { font-size: .56rem; letter-spacing: .04em; }
+  .marks li { font-size: .62rem; letter-spacing: .02em; }
+  .layers { width: 170px; height: 84px; }
+  .layer.l3 { --z: 30px; } .layer.l2 { --z: 60px; } .layer.l1 { --z: 90px; }
+  .layer { padding: 0 16px; } .layer b { font-size: .8rem; } .layer small { font-size: .58rem; }
   .signin-head { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .assay-stage { order: -1; width: 100%; max-width: 250px; margin: 0 auto; }
   .assay-rows { display: none; }
@@ -248,7 +247,7 @@ html.spot-on::after { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .vault .dust, html::after { display: none; }
   .melt { transform: scaleX(.2); }
-  .marks li:first-child { color: #2A1D08; }
+  .marks li:first-child { color: #2A1D08; text-shadow: none; }
 }
 
 /* ---------- Type: a stamped display face ----------
@@ -259,7 +258,14 @@ html.spot-on::after { opacity: 1; }
 h1, h2, .hero3d h1, .ingot h1, .tile .n, .punches li, .assay b, .bar3d .top b, .roadmap li b, .orbs li b, .steps .bar::before, .brand {
   font-family: var(--display); font-stretch: 87%; }
 h1, .hero3d h1 { font-weight: 700; letter-spacing: -.02em; }
-.hero3d h1 { font-size: clamp(2.9rem, 6.4vw, 6rem); line-height: .9; max-width: 10ch; }
+.hero3d h1 { font-size: clamp(2.5rem, 5.4vw, 5.4rem); line-height: .92; max-width: none; }
+.hero3d h1 span { white-space: nowrap; }
 h2 { font-weight: 600; letter-spacing: -.01em; }
 .ingot h1 { letter-spacing: .01em; }
 .tile .n { font-weight: 700; }
+
+/* Checker round 3 (5 Dec 2026): visible "sample" note beside the hallmarks; steadier small things */
+.punch-note { margin: .45rem 0 0; font-size: .82rem; color: var(--muted); }
+main.work { overflow-x: clip; }
+.eyebrow { line-height: 1.45; }
+table.data td[data-label="Member"] { white-space: nowrap; }

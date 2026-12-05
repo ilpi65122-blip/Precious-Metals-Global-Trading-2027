@@ -59,8 +59,8 @@ function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage?: bool
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E161C">
-<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=3d4"><link rel="stylesheet" href="/static/vault.css?v=3d4">
-<script src="/static/light.js?v=3d4" defer></script></head>
+<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=3d5"><link rel="stylesheet" href="/static/vault.css?v=3d5">
+<script src="/static/light.js?v=3d5" defer></script></head>
 <body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${VAULT}${top}
 <main id="main" tabindex="-1" class="${opts.publicPage ? '' : 'work'}">${body}</main>
 <footer><div class="wrap"><span>Synthetic demo with fictional people, organizations and cases. No real data, prices, trades or messages.${opts.publicPage ? '' : ' Local only.'}</span>
@@ -129,9 +129,9 @@ export function publicPage(ctx: PageCtx): string {
               alt="Illustration: two gold-coloured bars and a silver-coloured ingot in front of a city waterfront at sunset.">
             <figcaption>Illustration only. Not inventory, not a supplier, not an office.</figcaption>
           </figure>
-          ${seal()}
           <ul class="punches" aria-label="Sample hallmarks (synthetic)">
             <li class="p-shield">PMGT</li><li class="p-oval">999.0</li><li class="p-rect">1,000 g</li><li class="p-oct">SYN</li><li class="p-round">27</li></ul>
+          <p class="punch-note">Sample hallmarks for the demo. Synthetic: not a real bar, assay or certificate.</p>
         </div>
       </div>
     </section>
