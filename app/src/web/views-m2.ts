@@ -89,7 +89,7 @@ function revisionFacts(r: RevisionView, withTotal: boolean): Safe {
 }
 
 function history(q: QuoteView): Safe {
-  return html`<ol class="hist" aria-label="Revision history">${q.revisions.map((r) => html`<li>
+  return html`<p class="note hist-cap">Revision history · amounts in ${q.revisions[0]?.currency ?? 'SYN'} (synthetic)</p><ol class="hist" aria-label="Revision history">${q.revisions.map((r) => html`<li>
     <strong>r${r.revisionNo}</strong> ${r.submittedAt} (${r.unitPrice}, freight ${r.freight ?? 'not stated'}) → ${r.state === 'current' ? (q.status === 'under_review' ? 'current' : q.label) : 'superseded'}</li>`)}</ol>`;
 }
 

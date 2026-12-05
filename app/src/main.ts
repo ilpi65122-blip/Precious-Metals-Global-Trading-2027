@@ -18,7 +18,7 @@ try {
   throw e;
 }
 console.log('');
-console.log('  PMGT 2027 · SYNTHETIC DEMO (m1 Spine)');
+console.log('  PMGT 2027 · SYNTHETIC DEMO (m1 Spine, m2 Requests and quotes)');
 console.log(`  Database: ${db.kind === 'postgres' ? 'PostgreSQL (DATABASE_URL)' : 'PGlite (app/.pglite)'}`);
 console.log(`  Migrations applied now: ${applied.length ? applied.join(', ') : 'none (up to date)'}; seed ${seeded ? 'written' : 'already present'}`);
 console.log(`  Open http://localhost:${port} in your browser. Press Ctrl+C to stop.`);

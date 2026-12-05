@@ -14,7 +14,14 @@ git pull
 ```
 
 `m2-rfq-quotes` is the review branch of job m2 (not on `main` until you say yes). If the demo from m1 is still running,
-stop it first (Ctrl+C). After switching, run `npm run demo:reset` once in `app` (step 5): m2 adds database tables.
+stop it first (Ctrl+C).
+
+m2 adds database tables, so the demo database from m1 must be rebuilt once. After step 2 (`npm install`) and before
+step 3, run this in `app`:
+
+```powershell
+npm run demo:reset
+```
 
 ## 1. Check Node.js (and, optionally, PostgreSQL)
 
@@ -60,7 +67,7 @@ Everything of m1 still works (public page, sign-in, organization console, contro
    is invited. Fill in: Unit price `50.10`, Freight `150.00`, Insurance `in freight`, Tax status `excluded`, Valid until
    `D3 17:00`. Click **Submit revision 1 as Quillstone Refining (B)**: "Goods total 50,049.90 SYN (server)".
 4. **Ben** again: change Unit price to `49.80` and Freight to `120.00`, click **Submit revision 2**. Under "Your quote",
-   History shows `r1 … (50.10, freight 150.00) → superseded` and `r2 … → current`.
+   History ("amounts in SYN") shows `r1 … (50.10, freight 150.00) → superseded` and `r2 … → current`.
 5. **Cara Seller**: open the case, Unit price `49.70`, Valid until `D2 12:00`, leave Freight, Insurance and Tax status
    blank (each says it "will show as a GAP to the buyer"). Submit: "3 gaps: freight, insurance, tax."
 6. **Ana**: the case page shows one block per supplier with its revisions. Velmora's blanks read "GAP · not stated" and

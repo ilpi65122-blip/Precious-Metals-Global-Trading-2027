@@ -57,4 +57,19 @@ See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShel
   on the supplier's block (buyer) and on the supplier's own page.
 - Design review 4.3 lists Priya's grants as `tower.view` and `jarvis.pause`; m2 adds `org.status` (A41), after m1's `demo.control`.
 
+## Checked (5 Dec 2026, cloud session)
+| Check ("Done when") | Result |
+|---|---|
+| All m2 tests and all m1 tests pass on PGlite | yes: 692 / 692, plus 5 / 5 browser tests (T21) |
+| Same suite on PostgreSQL 16 | yes: 692 / 692 (T21 not run on PostgreSQL: it tests the screens) |
+| `npm install` and `npm run demo` from a fresh copy; Task 1–10 walked at 1440 × 900 and 390 × 844 | yes (checker, headless Chromium; the built-in browser pane cannot reach a cloud session's localhost) |
+| Direct writes to business tables outside `workflow.apply` | 0 (the sample loader writes one audit row for itself; each story step goes through the engine) |
+| m3–m6 not built or shown as built | yes |
+| Geo tried it on the PC and said yes | not yet |
+
+Checker round 1: all six checks yes, with small points. Fixed: start banner said "m1"; revision history had no "SYN" (now a caption above it, the lines keep the sketch's wording);
+setup step 0 order; the contract's check order for a stale version. Left open (noted for a later job): the sticky header is
+tall on the phone and at 200 % zoom (m1 layout); cards fade in on scroll (off under reduced motion); the per-step
+"sample" mark is in the database, not on a screen.
+
 PDF snapshots in `Precious-Metals-Global-Trading-2027/References/` were not used for this job (the instruction says ignore them).
