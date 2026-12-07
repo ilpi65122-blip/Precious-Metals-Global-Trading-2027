@@ -519,3 +519,147 @@ grant on any of them; the tower shows status and the responsible names only.
 T4, T11, T12, T19, T3 (room part), the `room.open` parts of T2, T18 and T24, T1 rows, T13 and T14 rows for the seven
 actions, T21. Harness as in section 5; fault points as before. T4 (a), the race, needs PostgreSQL: on PGlite the two
 requests run one after the other.
+
+## 9 m5: JARVIS (simulated)
+
+Section 9 adds to sections 1 to 8; where it differs, section 9 wins. JARVIS is **simulated**: rule-based sentences, no AI
+model. It is a **separate program** (`src/jarvis/worker.ts`) that knows one address and one token. It has no database
+login, no session, and reaches only the three routes of 9.4. It explains and drafts; it never ranks or recommends a
+supplier, never sends anything, never changes a case, and never calculates (every figure it uses is computed by the
+server and handed to it as a decimal string). Changed by m5: the buyer's `can{}` has two more flags (`askJarvis`,
+`decideDraft`); `GlobalCan` has `pauseJarvis`; a correction request (by hand or through a draft) also writes one
+notification preview for the person who submitted the returned revision.
+
+### 9.1 Transition table (m5 rows; through `POST /api/actions`)
+
+| Action | Target (locked) | Who may | From | Effect | Payload | `expectedVersion` | Outbox type |
+|---|---|---|---|---|---|---|---|
+| `jarvis.explain.request` | case | buyer (`rfq.manage`) | `Quotes under review`, `Correction requested`, `Revised quote under review` | one `jarvis_requests` row for that snapshot; case version + 1 | `{ snapshotId }` | case version, required | `jarvis.explain.requested` (buyer only) |
+| `jarvis.draft.approve` | case | the draft's named reviewer, with `rfq.manage` | same three | the draft → `approved` with the final text, and **in the same transaction** everything `correction.request` does (7.1) with that text as the reason; or the draft → `blocked` and nothing else | `{ draftId, body? }` body 1–500 (left out: the draft's own text) | case version, required | `jarvis.draft.approved` (buyer only) plus `correction.requested`; or `jarvis.draft.blocked` (buyer only) |
+| `jarvis.draft.reject` | case | the draft's named reviewer, with `rfq.manage` | same three | the draft → `rejected` | `{ draftId }` | case version, required | `jarvis.draft.rejected` (buyer only) |
+| `jarvis.pause` | JARVIS state | operator grant `jarvis.pause` | running | paused: the worker gets no events and its posts answer 409 | `{}` | none | `jarvis.paused` |
+| `jarvis.resume` | JARVIS state | operator grant `jarvis.pause` | paused | running: the worker reads on from where it stopped | `{}` | none | `jarvis.resumed` |
+
+Checks, after the engine's own (404, idempotency, stale version 409, permission 403, state 409):
+- `jarvis.explain.request`: 422 `snapshotId` missing or not an id ("snapshotId is required: mark the comparison as
+  reviewed first"); snapshot not on this case → 404; its set is not the live set → 409 `A quote changed since you
+  reviewed it`; asked before → 409 `JARVIS was already asked about S-1` (the snapshot's label).
+- `jarvis.draft.approve` / `.reject`: 422 `draftId` missing; a draft that is not on this case **or whose reviewer is not
+  the actor** → 404; not pending → 409 `This draft is already approved` (or `rejected`, `blocked`); approve only: body not
+  1–500 characters → 422; then, if the person the draft is addressed to lost access (invitation revoked, membership or
+  case assignment ended, organization not active): the draft becomes `blocked`, the answer is 200 with
+  `draftStatus: "blocked"` and no correction is requested; else the checks and texts of `correction.request` (7.1), such
+  as `Replaced by r2`, `Returned for correction`, `Withdrawn by the supplier`, `Quote expired`, `Decide-by passed`
+  (409, the draft stays pending and is shown as superseded).
+- `jarvis.pause` when paused → 409 `JARVIS is already paused`; `jarvis.resume` when running → 409 `JARVIS is not paused`.
+  Anyone without the grant → 403.
+
+Results: `jarvis.explain.request` → `{ caseId, status, snapshotId, label }`; `jarvis.draft.approve` → the result of
+`correction.request` plus `{ draftId, draftStatus: "approved" }`, or `{ caseId, status, draftId, draftStatus: "blocked" }`;
+`jarvis.draft.reject` → `{ caseId, status, draftId, draftStatus: "rejected" }`; pause / resume → `{ paused }`.
+Each case action raises the case version by one, with one audit event and one outbox event; an approval that requests
+the correction has one more of each (`correction.request` / `correction.requested`, actor: the reviewer, reason code
+`engine.jarvis_draft`). Draft and task texts never appear in an audit event or an outbox payload.
+
+### 9.2 Tasks and drafts
+
+A **task** is what JARVIS wrote for one person: `kind` (`comparison_explanation`, `revision_comparison`,
+`completeness_check`, `deadline_watch`), `agent` (`04`, `04`, `02`, `orchestrator`), 1 to 12 `lines`, each
+`{ text, cites: ["B r2", "C r1", "B r1→r2", "RFQ-0001"] }` with at least one citation. One task per source and kind
+(`UNIQUE (source_key, kind)`): a replayed event creates nothing new. Tasks are never changed or deleted.
+
+| Event the worker reads | Task | Written for | Source |
+|---|---|---|---|
+| `jarvis.explain.requested` | `comparison_explanation`, with one **draft** per quote of that snapshot that has gaps and is under review | the buyer who asked | the snapshot; citations are exactly its revisions (and "B r1→r2" for a revised one) |
+| `quote.submitted`, `quote.revised` | `completeness_check` | the person who submitted that revision (own quote only) | that revision |
+| `quote.revised` | `revision_comparison` | the buyer who opened the case | that revision and the one before |
+| `rfq.published` | `deadline_watch` | the buyer who opened the case | the request |
+| any other event | nothing (it is acknowledged) | | |
+
+Status of a task (computed, never stored): `current`; `out of date` (explanation: the snapshot's set is no longer the
+live set; revision tasks: that revision is no longer the current one of a live quote); `closed` (the request is no
+longer open). A **draft** has a named `reviewer` (the buyer who asked) and is addressed to the person who submitted the
+revision; stored status `pending`, `approved`, `rejected`, `blocked`; shown as `superseded` while pending if its
+revision is no longer current and under review or the request is closed. A decided draft is final. The person a draft
+is addressed to never reads the draft: they see the correction request and a notification preview.
+
+Sample story (6.5), after Ana's review S-1 and "Ask JARVIS": the explanation's lines are
+1. `Same basis (per fine gram) and currency (SYN).` [B r2, C r1]
+2. `C's goods total is 99.90 SYN lower.` [B r2, C r1]
+3. `C left freight, insurance and tax status blank: 3 gaps.` [C r1]
+4. `B's known total 49,870.20 SYN is goods plus freight. C's total is lower only if its freight is under 219.90 SYN, with insurance and tax status on the same terms.` [B r2, C r1]
+5. `B revised: unit price 50.10 → 49.80; freight 150.00 → 120.00.` [B r1→r2]
+6. `C r1 validity ends D2 12:00, before the quote deadline (D2 17:00).` [C r1]
+
+and one draft to Cara (C), source C r1: `Please state freight, insurance and tax status for RFQ-0001. Your revision 1 is
+kept unchanged.` After C r2 (freight 140.00, in freight, excluded) and a new review S-2 and ask: `Both totals known.
+C r2 49,790.30 SYN is 79.90 lower than B r2 49,870.20 SYN. Both exclude tax.`, no draft, and S-1's explanation is
+`out of date`. Ana's revision comparison for C: `C r1 → r2: freight added: 140.00; insurance added: in freight; tax
+status added: excluded; valid until D2 12:00 → D3 17:00. Unit price unchanged.` [C r1→r2]. Cara's completeness check for
+r1: `Your r1 leaves freight, insurance and tax status blank: 3 gaps. The buyer sees each blank as a gap, never as zero.`
+No line of any task holds a word of ranking or advice ("best", "cheapest", "recommend", "winner", "should choose");
+the server refuses such a line (9.4).
+
+### 9.3 Reads (signed-in people; `/api`)
+
+- `GET /api/cases/:id/jarvis` → `{ jarvis: { side: "buyer" | "supplier", jarvis: "online" | "offline" | "paused",
+  ask, tasks } }`. `ask` (buyer only; null when the comparison is not reviewed or changed since):
+  `{ snapshotId, label: "S-1", asked: "D1 11:30" | null, answered }`. `tasks`, newest first:
+  `[{ id, kind, agent, title, status, lines, at, drafts: [{ id, to: "Cara (C)", cite: "C r1", body, status, finalBody, decidedAt }] }]`.
+  Only the reader's **own** tasks (row-level security: written for that person, who still sees the case) and, for
+  drafts, only where the reader is the named reviewer. A supplier therefore gets only completeness checks of their own
+  revisions; never an explanation, a revision comparison or a draft. Case not visible → 404.
+- `GET /api/jarvis/tasks/:id` → `{ task }` for the person it was written for; anyone else, or an unknown id → 404.
+- `GET /api/jarvis/queue` → `{ jarvis, total, parts, previews: [{ id, caseId, body, at }] }`: the reader's current
+  tasks (not `deadline_watch`) plus pending drafts, e.g. `2` and `"1 explanation, 1 correction draft"`, and the reader's
+  own notification previews. A preview for a correction reads `Correction requested on your quote for RFQ-0001. The
+  buyer's reason: "…"`; it names no other supplier and no price. Previews are local: nothing is sent.
+- `GET /api/tower/jarvis` (operator, `tower.view`; others 404) → `{ jarvis: { state, eventsBehind, draftsPending,
+  refused, tasks } }`: counts only, from the view `jarvis_health`. The operator role has no grant on any JARVIS table and
+  reads no JARVIS text, draft, name or price anywhere.
+- "online" = the worker was seen in the last 10 real seconds.
+
+### 9.4 The worker's routes (`/jarvis-api`, header `authorization: Bearer <token>`)
+
+Only the SHA-256 hash of the token is stored (`service_tokens`). No or a wrong token → 401 on all three. The token gives
+nothing else: on `/api/*` it is 404 like any request without a session, on pages it is "not signed in". A session
+cookie gives nothing on `/jarvis-api` (401).
+
+- `GET /jarvis-api/events` → `{ paused, events: [{ seq, type, context: { kind, cites, facts } }] }`: up to 20 events not
+  yet acknowledged, oldest first; `paused: true` and no events while paused. `context.kind` is `explain`, `quote`,
+  `deadline` or `none`. A context holds only what the task's reader may read on that case: figures of the cited
+  revisions, gaps, deadlines, the request number, supplier letters. It never holds room messages, agenda items, private
+  notes, correction reasons, names of people, another case, or (for a `quote` context) anything of another supplier.
+- `POST /jarvis-api/tasks` `{ eventSeq, kind, lines, drafts? }` → `{ taskId, created, drafts }`. The **server** decides
+  who the task is for and what it is about, from the event. 422 when: the kind does not belong to that event; lines are
+  not 1 to 12 items of 1–400 characters; a line has no citation or one outside `context.cites`; a line or draft holds a
+  ranking or advice word; a draft is not about a quote with gaps, current and under review, in that snapshot. Each 422
+  adds one to the "refused posts" count. Unknown event → 404; paused → 409. The same task again → 200 with
+  `created: false` and nothing new. A created task has one audit event `jarvis.task.proposed` (actor: the system; kind
+  and counts only).
+- `POST /jarvis-api/events/:seq/ack` → `{ acked: true }`; paused → 409; unknown → 404. A crash after a task was saved
+  and before the acknowledgement is safe: the event comes again, the task is kept once (test T15).
+
+### 9.5 HTML pages and form routes
+
+- Buyer's case page (published request): a panel with `data-testid="jv-banner"` "SYNTHETIC DEMO · SIMULATED JARVIS ·
+  rule-based · not advice", the state (`jv-state`), then: `jv-ask-blocked` ("To ask JARVIS for an explanation, mark the
+  comparison as reviewed first…"), or the button `jv-ask` "Ask JARVIS to explain S-1 as Ardent Vale Bullion (A)", or
+  `jv-waiting` ("Asked about S-1 at D1 11:30. …"). Each task is `data-testid="jv-task"` with `data-kind`; each draft
+  `jv-draft` with `data-status`. A pending draft has a text field, "Approve and request correction as Ardent Vale
+  Bullion (A)" and "Reject this draft".
+- Supplier's case page: the panel "JARVIS · your completeness check" with the supplier's own tasks only.
+- Desk: `data-testid="jv-queue"` "2 for you (1 explanation, 1 correction draft) · JARVIS: online" and `previews`.
+- Control tower: `data-testid="jv-health"` "JARVIS: online · events behind 0 · drafts pending 1 · refused posts 0 ·
+  tasks written 6", and "Pause JARVIS" / "Resume JARVIS".
+- Form routes (303 back to the page with the result or the refusal): `POST /cases/:id/jarvis/explain`
+  (`expectedVersion`, `snapshotId`), `POST /cases/:id/jarvis/drafts/:draftId/approve` (`expectedVersion`, `body`),
+  `POST /cases/:id/jarvis/drafts/:draftId/reject` (`expectedVersion`), `POST /tower/jarvis` (`do=pause|resume`).
+
+### 9.6 Tests
+
+Harness (section 5) additions: `t.jarvis.tick()` runs one pass of the worker through the same routes and token as the
+separate program (the tests start no second process); `t.jarvis.tick({ crashBeforeAck: true })` throws after the first
+proposal, before its acknowledgement; `t.jarvis.call(method, path, body?, token?)` calls a service route with any token
+(`null` = none); `t.jarvis.token`. Tests: T8, T9 (the JARVIS part), T15, T16, T17, T20, T1 (JARVIS rows), T3 (pending
+draft → blocked), T13 and T14 rows for the five actions, T21 for the panel.

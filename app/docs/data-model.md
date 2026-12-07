@@ -2,7 +2,7 @@
 
 SYNTHETIC DEMO. All people, organizations and cases are synthetic. Source of the design:
 `milestones/m0-demo-design/DESIGN-REVIEW.md` 4.3 (database rules). m1 and m2 are built (m2: section "m2 tables" below).
-Comparison snapshots, rooms and JARVIS tables come in m3 to m5.
+Comparison snapshots (m3), rooms (m4) and JARVIS tables (m5) are below.
 
 Migrations: `app/migrations/NNN_name.up.sql` and `NNN_name.down.sql`, applied in order by
 `npm run migrate` (and by `npm run demo`), recorded in `schema_migrations`.
@@ -124,3 +124,18 @@ a reset. This is the only change that does not go through `workflow.apply`.
 
 `npm run migrate:down` runs the down files in reverse order. On the PC: delete `app/.pglite/` (PGlite) or drop the database
 (PostgreSQL), and revert the commit.
+
+## m5 tables (migration `006_jarvis`)
+
+| Table | Key columns | Rules |
+|---|---|---|
+| `service_tokens` | `name PK` (`jarvis`), `token_hash` (SHA-256 hex) | The worker's token is never stored, only its hash. No grant to any reader role. |
+| `jarvis_state` | `id = 1`, `paused`, `paused_by`, `changed_at`, `last_seen_at` (real time), `refused` | One row. No grant to any reader role; `jarvis_status()` tells anyone signed in `online`, `offline` or `paused`. |
+| `jarvis_event_acks` | `event_seq PK → outbox_events` | The worker's cursor: an acknowledged event is not handed out again. |
+| `jarvis_requests` | `snapshot_id PK → comparison_snapshots`, `case_id`, `requested_by`, `requested_org_id`, `requested_at` | "Ask JARVIS to explain": once per snapshot. Read by the buyer only. |
+| `jarvis_tasks` | `id`, `case_id`, `kind`, `agent`, `source_key`, `snapshot_id`, `revision_id`, `audience_user_id`, `audience_org_id`, `lines jsonb`, `event_seq`, `created_at` | `UNIQUE (source_key, kind)`; append-only (no update, delete, truncate). Read only by the audience person while they can see the case. |
+| `jarvis_drafts` | `id`, `task_id`, `case_id`, `revision_id`, `reviewer_user_id NOT NULL`, `reviewer_org_id`, `audience_user_id`, `audience_org_id`, `body`, `status`, `final_body`, `correction_id`, `decided_at`, `decided_by` | `UNIQUE (task_id, audience_user_id)`; only the decision can be written, once, by the named reviewer (trigger); approved ⇔ a correction id. Read only by the reviewer. |
+| `notification_previews` | `id`, `case_id`, `user_id`, `org_id`, `kind`, `body`, `created_at` | Append-only. Read only by that person. A local preview; nothing is sent. |
+| view `jarvis_health` | `paused`, `last_seen_at`, `refused`, `events_behind`, `drafts_pending`, `tasks_total` | The operator's only JARVIS read: counts. |
+
+Amounts inside `lines` are decimal strings from numeric columns. JARVIS has no database role.
