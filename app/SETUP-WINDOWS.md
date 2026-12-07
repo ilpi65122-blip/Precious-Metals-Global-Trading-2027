@@ -8,13 +8,11 @@ All commands are for **PowerShell**. Lines starting with `#` are comments; do no
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git fetch
-git switch m4-discussion-room
+git switch main
 git pull
 ```
 
-m1, m2 and m3 are on `main`. m4 (the discussion room) is on the review branch `m4-discussion-room` until my yes; to
-go back to the approved version: `git switch main`. If an older demo is still running, stop it first (Ctrl+C).
+m1 to m4 are on `main`. If an older demo is still running, stop it first (Ctrl+C).
 
 m2, m3 and m4 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
 step 3, run this in `app`:

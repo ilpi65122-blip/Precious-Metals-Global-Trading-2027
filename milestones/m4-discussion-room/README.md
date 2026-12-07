@@ -1,16 +1,16 @@
 # Job m4 "Open discussion and room" — results
 
-SYNTHETIC DEMO. The job file is [`instruction.md`](../../instruction.md) at the top of the repo, on this branch only: a
+SYNTHETIC DEMO. The job file is [`instruction.md`](instruction.md) in this folder: a
 draft, written by Claude from the approved design review, because the job was started on Geo's "continue working"
 (7 Dec 2026). Design followed: [`milestones/m0-demo-design/DESIGN-REVIEW.md`](../m0-demo-design/DESIGN-REVIEW.md)
 (v2, approved 5 Dec 2026), decisions D-1 (one room per request) and D-2 (gaps acknowledged and carried into the agenda).
 
-Status: **built and checked in the cloud session, on the review branch `m4-discussion-room`. Not on `main`: waiting for
-Geo's try and yes.**
+Status: **finished and on `main`** (owner's "yes go work" on 7 Dec 2026). Built and checked in the cloud session; no try
+on the owner's Windows PC was reported.
 
 ## How to start it
-See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git fetch`,
-`git switch m4-discussion-room`, `git pull`, `cd app`, `npm install`, `npm run demo:reset`, `npm run demo`, open
+See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git switch main`,
+`git pull`, `cd app`, `npm install`, `npm run demo:reset`, `npm run demo`, open
 http://localhost:3027. Section 4c is the m4 walk.
 
 ## Per increment: journey, permissions, data, failures, tests, rollback
@@ -30,8 +30,8 @@ http://localhost:3027. Section 4c is the m4 walk.
   supplier", "Validity ended at D2 12:00", "Invitation revoked", "Supplier organization not active", "Decide-by
   passed", "The supplier has no active person on this case"; missing or too long text → 422; closed room → 409.
 - **Tests:** `app/tests/RESULTS.md`: 1245 on PGlite (1236 + 9 browser), 1236 on PostgreSQL 16, all passed.
-- **Rollback:** stop the demo; `git switch main`, then `npm run demo:reset`. On a database to keep:
-  `npm run migrate:down` runs the down file of 005. Do not merge the branch.
+- **Rollback:** stop the demo; `npm run migrate:down` runs the down file of 005 (or check out the commit before m4 and run
+  `npm run demo:reset`).
 
 ## What is real, simulated, assumed, untested
 - **Real (database-backed and tested):** one room per request; the gates before opening; gap acknowledgement into the
@@ -70,7 +70,7 @@ http://localhost:3027. Section 4c is the m4 walk.
 | Privacy (room 404 for Ben, Bo, Bea, Dev, Priya; no foreign note, snapshot, name or price) | yes |
 | No control, route or table for orders, payments, acceptance, signatures, custody, title, fees | yes |
 | m5 and m6 not built or shown as built | yes (the public roadmap now says "Not built yet" for both) |
-| Geo tried it on the PC and said yes | **not yet** |
+| Geo tried it on the PC and said yes | yes said on 7 Dec 2026; a try on the PC was not reported |
 
 Checker round 1: no privacy or boundary failure. Fixed after it: jump links on a phone landed under the header; a
 person whose own organization ended their membership was still listed as an active participant and named in the ribbon

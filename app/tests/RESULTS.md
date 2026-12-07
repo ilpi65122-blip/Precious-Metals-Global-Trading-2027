@@ -3,7 +3,7 @@
 SYNTHETIC DEMO. Date of the m2 runs: **5 December 2026**. Where: the Claude cloud session (Linux, Node.js v22,
 PostgreSQL 16), not Geo's Windows PC.
 
-## m4 (review branch `m4-discussion-room`, on top of `main`)
+## m4 (on `main`)
 
 Date of the m4 runs: **7 December 2026**, the Claude cloud session (Linux, Node.js v22, PostgreSQL 16), not Geo's Windows PC.
 
@@ -43,7 +43,7 @@ another active quoting person of that supplier) cannot be reached with the demo 
 supplier; only "The supplier has no active person on this case" is tested. The T11 table check allows the existing
 column `users.sort_order` (the word "order" there is the sort order of the sign-in list).
 
-**Not run yet:** anything of m4 on Windows.
+**Not run yet:** anything of m4 on Windows (the owner's yes of 7 Dec 2026 came without a reported try).
 
 ## m3 (on `main`)
 

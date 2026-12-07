@@ -24,6 +24,7 @@ and the choice it supersedes.
 | D-5 | Me | 2026-12-05 | Keep building the next steps (requests, quotes, comparison, room) alongside the design work. | Build jobs | The project chat, 5 Dec 13:20 | — |
 | H-5 | Me | 2026-12-05 | m1 Spine approved: tried once on my PC ("it opened"), then, after the redesign rounds (D-4, A36, A38), "Save m1 with the new look to main, and build m2 on top and continue". | Job m1 | The project chat, 5 Dec 13:12 and 21:07 | — |
 | H-6 | Me | 2026-12-07 | m2 Requests and quotes and m3 Compare and correct approved: "go" (start the comparison step while I try step two), then "yes" after the m3 report. I did not say whether I tried them on my PC. | Jobs m2, m3 | The project chat, 7 Dec 08:52 and 09:48 (Amsterdam) | — |
+| H-7 | Me | 2026-12-07 | m4 Open discussion and room approved, and the next step started: "continue wokin" (start), then "yes go work" after the m4 report. I did not say whether I tried it on my PC. | Job m4; start of m5 | The project chat, 7 Dec 13:46 and 15:14 (Amsterdam) | — |
 
 Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed by the user".
 
@@ -126,4 +127,4 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | m1: no CSRF token on forms (A33); needed before anything leaves localhost | Me | Any non-local use | m1 build |
 | m1: on my Windows PC only the start ran (port 3001); `npm test`, PostgreSQL tests and Playwright T21 not run there | Me | Nothing (m1 approved); rerun when convenient | `app/tests/RESULTS.md` |
 | Port 3000 clashes with the Diesel demo on my PC; m1 started on 3001 | Me | Convenience only | My try on 5 Dec |
-| m4 Discussion room: built and checked in the cloud, on the review branch `m4-discussion-room`; not on `main`, not run on my Windows PC; A60–A67 (Claude's m4 choices) not commented by me | Me | Saving m4 to `main`; m5 | `milestones/m4-discussion-room/README.md` |
+| m4: approved (H-7) and on `main`, but not run on my Windows PC; notification previews and adding a participant not built; A60–A67 (Claude's m4 choices) not commented by me | Me | Nothing (approved); try when convenient | `milestones/m4-discussion-room/README.md` |

@@ -1,3 +1,5 @@
+> **Finished job** (7 December 2026). m4 "Open discussion and room" was approved by the owner ("yes go work", 7 Dec) and saved to `main`. No try on the owner's Windows PC was reported.
+
 # Instruction: Job m4, "Open discussion and room" (a build: the fourth code job of the local demo)
 
 > **Draft job file, on the review branch only.** Geo said "continue working" on 7 Dec 2026 (13:46 Amsterdam), after
@@ -91,5 +93,24 @@ built. I tried it once on my PC and gave my yes.
   versus as received, the final roles of the eight workspaces and 16 JARVIS specialists.
 
 ## Result
+- `app/`: m4 on top of m3: migration `005_discussion_room` (`rooms`, `room_participants`, `room_agenda_items`,
+  `room_messages`, `room_notes`, `outbox_events.room_id` and `private_org_id`), `room.open` with its gates and the
+  confirmation page, the room (thread, agenda, private notes, revoke participant, close with a reason), the states
+  "Discussion open" and "Closed", "Not selected" for the other supplier.
+- Tests (`app/tests/RESULTS.md`, 7 Dec 2026): PGlite 1236 / 1236 plus T21 9 / 9; PostgreSQL 16 1236 / 1236. Cloud session (Linux).
+- Helpers: the test writer wrote 285 acceptance tests from contract section 8 and found one real fault, fixed (a quote
+  with a revoked invitation was marked "not selected"). The checker walked steps 1–8 from a fresh copy at both sizes: no
+  privacy or boundary failure; its smaller findings were fixed (list in `milestones/m4-discussion-room/README.md`), no
+  second round.
+- Untested: anything of m4 on the owner's Windows PC; the fallback participant; screen readers.
+- This job file was written by Claude as a draft, not through `/write-prompt-file`, and stood at the top of the repo
+  only on the review branch `m4-discussion-room` (dde1831 … 9f85d06), pushed before the yes; saved to `main` after it.
 
 ## What was decided
+- The owner's "continue working" (7 Dec 2026, 13:46 Amsterdam) started the job; the owner's "yes go work" (7 Dec,
+  15:14) approved it (H-7) and asked for the next step. The owner did not say whether the demo was tried on the PC, and
+  did not comment on Claude's choices A60–A67; they stand as assumptions in `decision-log.md` and can be changed later.
+- Still open, not decided: pricing, commissions, legal obligations (including any effect of opening or closing a
+  discussion), launch jurisdictions, sealed bids versus "as received", final roles of the eight workspaces and 16
+  JARVIS specialists.
+- Next job: m5 "JARVIS (simulated)" from the build plan, started on the same "go work".
