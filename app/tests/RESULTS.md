@@ -3,7 +3,7 @@
 SYNTHETIC DEMO. Date of the m2 runs: **5 December 2026**. Where: the Claude cloud session (Linux, Node.js v22,
 PostgreSQL 16), not Geo's Windows PC.
 
-## m5 (review branch `m5-jarvis-simulated`, not on `main`)
+## m5 (on `main`)
 
 Date of the m5 runs: **7 December 2026**, the Claude cloud session (Linux, Node.js v22, PostgreSQL 16), not Geo's Windows PC.
 
@@ -39,7 +39,7 @@ admin persona; blocking is tested through suspension and a revoked invitation); 
 buyer's draft through the pages (no second buyer persona; tested at the database level). In the tests the worker's
 loop runs inside the test process over HTTP; the separate process was checked by hand by the checker helper.
 
-**Not run yet:** anything of m5 on Windows.
+**Not run yet:** the tests and a full walk of m5 on Windows (the owner started the demo there on 7 Dec 2026).
 
 ## m4 (on `main`)
 

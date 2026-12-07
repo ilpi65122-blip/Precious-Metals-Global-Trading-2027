@@ -8,13 +8,11 @@ All commands are for **PowerShell**. Lines starting with `#` are comments; do no
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git fetch
-git switch m5-jarvis-simulated
+git switch main
 git pull
 ```
 
-m1 to m4 are on `main`. m5 is on the review branch `m5-jarvis-simulated` until I have your yes. If an older demo is
-still running, stop it first (Ctrl+C).
+m1 to m5 are on `main`. If an older demo is still running, stop it first (Ctrl+C).
 
 m2, m3, m4 and m5 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
 step 3, run this in `app`:

@@ -1,3 +1,5 @@
+> **Finished job** (7 December 2026). m5 "JARVIS (simulated)" was approved by the owner ("yesw", 7 Dec, 21:50 Amsterdam) and saved to `main`. The owner started it on the Windows PC (tower, desk and the empty Draft case seen after a reset); a full walk of section 4d was not reported.
+
 # Instruction: Job m5, "JARVIS (simulated)" (a build: the fifth code job of the local demo)
 
 > **Draft job file, on the review branch only.** Geo said "yes go work" on 7 Dec 2026 (15:14 Amsterdam), after the m4
@@ -92,5 +94,27 @@ running as its own process, and m6 not built. I tried it once on my PC and gave 
   proposals). No real AI model, no paid service.
 
 ## Result
+- `app/`: m5 on top of m4: migration `006_jarvis` (`service_tokens`, `jarvis_state`, `jarvis_event_acks`,
+  `jarvis_requests`, `jarvis_tasks`, `jarvis_drafts`, `notification_previews`, view `jarvis_health`), the worker as a
+  separate program (`npm run jarvis`, started by `npm run demo`) that reads `/jarvis-api` with a token and has no
+  database access, the actions ask / approve draft / reject draft / pause / resume, the JARVIS panel on the case, the
+  desk queue, the tower's health card, the correction preview on the supplier's desk.
+- Tests (`app/tests/RESULTS.md`, 7 Dec 2026): PGlite 1736 / 1736 plus T21 11 / 11; PostgreSQL 16 1736 / 1736. Cloud session (Linux).
+- Helpers: the test writer wrote 499 acceptance tests from contract section 9; no fault in the app, six gaps in the
+  contract, closed. The checker walked steps 1–8 from a fresh copy at both sizes with the worker as its own process:
+  all nine checks passed; its small findings were fixed (list in `milestones/m5-jarvis-simulated/README.md`), no
+  second round.
+- Untested: a full walk on the owner's Windows PC (only the start was seen there); the demo itself on PostgreSQL;
+  screen readers.
+- This job file was written by Claude as a draft, not through `/write-prompt-file`, and stood at the top of the repo
+  only on the review branch `m5-jarvis-simulated` (dbbe801 … 92cd51f), pushed before the yes; saved to `main` after it.
 
 ## What was decided
+- The owner's "yes go work" (7 Dec 2026, 15:14 Amsterdam) started the job; the owner's "yesw" (7 Dec, 21:50), in
+  answer to "the JARVIS step is finished and waiting for your yes", approved it (H-8). The owner did not comment on
+  Claude's choices A68–A75; they stand as assumptions in `decision-log.md` and can be changed later.
+- The owner asked "thats it?" on seeing the empty start after a reset: the JARVIS panel appears once a request is
+  published, and "Load the sample story" on the control tower is the shortcut. No change was asked for.
+- Still open, not decided: pricing, commissions, legal obligations, launch jurisdictions, sealed bids versus "as
+  received", final roles of the eight workspaces and 16 JARVIS specialists (02 and 04 are simulated only).
+- Next job: m6 "Release check" from the build plan, only on the owner's word.

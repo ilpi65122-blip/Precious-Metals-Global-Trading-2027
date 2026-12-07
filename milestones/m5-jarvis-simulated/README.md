@@ -1,16 +1,16 @@
 # Job m5 "JARVIS (simulated)" — results
 
-SYNTHETIC DEMO. The job file is [`instruction.md`](../../instruction.md) at the top of the repo: a draft, written by
+SYNTHETIC DEMO. The job file is [`instruction.md`](instruction.md) in this folder: a draft, written by
 Claude from the approved design review, because the job was started on Geo's "yes go work" (7 Dec 2026, after the m4
 report that named m5 as the next step). Design followed:
 [`milestones/m0-demo-design/DESIGN-REVIEW.md`](../m0-demo-design/DESIGN-REVIEW.md) (v2, approved 5 Dec 2026), 3.4 step
 4, part 4 (JARVIS rows) and part 5 row m5; `BLUEPRINT.md` chapter 7.
 
-Status: **built and checked, on the review branch `m5-jarvis-simulated`, not on `main`.** Waiting for Geo's try and yes.
+Status: **finished and on `main`** (owner's "yesw" on 7 Dec 2026, H-8). The owner started the demo on the Windows PC;
+a full walk was not reported.
 
 ## How to start it
-See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git fetch`,
-`git switch m5-jarvis-simulated`, `git pull`, `cd app`, `npm install`, `npm run demo:reset`, `npm run demo`, open
+See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git switch main`, `git pull`, `cd app`, `npm install`, `npm run demo:reset`, `npm run demo`, open
 http://localhost:3027. Section 4d is the m5 walk. `npm run demo` starts JARVIS as a second program.
 
 ## Per increment: journey, permissions, data, failures, tests, rollback
@@ -85,7 +85,7 @@ http://localhost:3027. Section 4d is the m5 walk. `npm run demo` starts JARVIS a
 | No ranking or advice word; every line cited; banner on every panel | yes |
 | Paused or not running: the manual path works, the ask waits and is answered after resume | yes |
 | No control, route or table for orders, payments, acceptance, signatures, custody, title, fees; m6 not built | yes |
-| Geo tried it on the PC and said yes | not yet |
+| Geo tried it on the PC and said yes | yes said on 7 Dec 2026; started on the PC (empty start seen), full walk not reported |
 
 Checker round 1: all nine checks passed; no privacy or boundary failure. Fixed after it: the stale sentence
 "notification previews are not built in m2" on two m2 screens; the guide's wording of the worker's start line and of
