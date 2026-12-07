@@ -5,7 +5,7 @@ import type { Actor } from './actor.js';
 export type CaseStatus = 'Draft' | 'Request issued' | 'Quotes under review' | 'Correction requested'
   | 'Revised quote under review' | 'Discussion open' | 'Closed' | 'Expired' | 'Cancelled' | 'Superseded';
 
-export type Target = 'case' | 'membership' | 'clock' | 'counter' | 'database' | 'invitation' | 'org';
+export type Target = 'case' | 'membership' | 'clock' | 'counter' | 'database' | 'invitation' | 'org' | 'room';
 
 export interface ActionDef {
   name: string;
@@ -20,6 +20,9 @@ export interface ActionDef {
   buyerOnly?: boolean;
   viaEngine: boolean;
 }
+
+/** Not a stored permission: the engine grants it for one request to an active participant of the case's room. */
+export const ROOM_PARTICIPANT = 'room.participate';
 
 const OPEN_STATES = ['Request issued', 'Quotes under review', 'Correction requested', 'Revised quote under review'];
 const REVIEW_STATES = ['Quotes under review', 'Correction requested', 'Revised quote under review'];
@@ -38,6 +41,17 @@ export const ACTIONS: Record<string, ActionDef> = {
   // m3: the buyer records what she compared, and returns a quote to its supplier with a reason (design review 3.3, 4.2).
   'comparison.snapshot': { name: 'comparison.snapshot', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'comparison.reviewed', buyerOnly: true, viaEngine: true },
   'correction.request': { name: 'correction.request', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'correction.requested', viaEngine: true },
+  // m4: one private discussion room per request (design review 3.3, 4.2, 4.3 "Open discussion" transaction).
+  // `room.open` also accepts "Discussion open" so that a second attempt is answered "Another quote is already selected".
+  'room.open': { name: 'room.open', target: 'case', needs: { assignment: 'rfq.manage' }, from: [...REVIEW_STATES, 'Discussion open'], versioned: true, outbox: 'room.opened', viaEngine: true },
+  // Room actions lock the case, then the room; the actor must be an active participant (else 404). They carry no
+  // expectedVersion (a thread is written by two people at once); each still raises the case version by one.
+  'room.message.post': { name: 'room.message.post', target: 'room', needs: { assignment: ROOM_PARTICIPANT }, from: ['Discussion open'], versioned: false, outbox: 'room.message.posted', viaEngine: true },
+  'room.agenda.add': { name: 'room.agenda.add', target: 'room', needs: { assignment: ROOM_PARTICIPANT }, from: ['Discussion open'], versioned: false, outbox: 'room.agenda.added', viaEngine: true },
+  'room.agenda.resolve': { name: 'room.agenda.resolve', target: 'room', needs: { assignment: ROOM_PARTICIPANT }, from: ['Discussion open'], versioned: false, outbox: 'room.agenda.resolved', viaEngine: true },
+  'room.note.add': { name: 'room.note.add', target: 'room', needs: { assignment: ROOM_PARTICIPANT }, from: ['Discussion open'], versioned: false, outbox: 'room.note.added', viaEngine: true },
+  'room.participant.revoke': { name: 'room.participant.revoke', target: 'room', needs: { assignment: 'rfq.manage' }, from: ['Discussion open'], versioned: false, outbox: 'participant.revoked', viaEngine: true },
+  'room.close': { name: 'room.close', target: 'room', needs: { assignment: ROOM_PARTICIPANT }, from: ['Discussion open'], versioned: false, outbox: 'room.closed', viaEngine: true },
   // Supplier actions lock the case, then the supplier's own invitation; expectedVersion is the invitation's version.
   'quote.submit': { name: 'quote.submit', target: 'invitation', needs: { assignment: 'quote.submit' }, versioned: true, outbox: 'quote.submitted', viaEngine: true },
   'quote.revise': { name: 'quote.revise', target: 'invitation', needs: { assignment: 'quote.submit' }, versioned: true, outbox: 'quote.revised', viaEngine: true },
@@ -54,6 +68,7 @@ export const NEXT_ACTION_PUBLISH = 'Publish request';
 export const NEXT_ACTION_QUOTE = 'Submit your quote';
 export const NEXT_ACTION_COMPARE = 'Compare and decide';
 export const NEXT_ACTION_CORRECT = 'Submit revised quote';
+export const NEXT_ACTION_DISCUSS = 'Discuss; close with a reason';
 
 /** Status → responsible and next action (design review 4.2, the m1 part). */
 export function derive(status: CaseStatus, buyerUserId: string, supplierUserId: string | null = null): { responsible: string | null; nextAction: string | null } {
@@ -62,8 +77,9 @@ export function derive(status: CaseStatus, buyerUserId: string, supplierUserId: 
     case 'Request issued': return { responsible: null, nextAction: NEXT_ACTION_QUOTE };
     case 'Quotes under review': case 'Revised quote under review': return { responsible: buyerUserId, nextAction: NEXT_ACTION_COMPARE };
     case 'Correction requested': return { responsible: supplierUserId, nextAction: NEXT_ACTION_CORRECT };
+    case 'Discussion open': return { responsible: buyerUserId, nextAction: NEXT_ACTION_DISCUSS };
     case 'Cancelled': case 'Closed': case 'Expired': case 'Superseded': return { responsible: null, nextAction: null };
-    default: throw new Error(`status ${status} is not reachable in m3`);
+    default: throw new Error(`status ${status} is not reachable in m4`);
   }
 }
 
@@ -90,7 +106,7 @@ export function canGlobal(actor: Actor): GlobalCan {
   };
 }
 
-export interface CaseCan { cancel: boolean; saveRfq: boolean; publishRfq: boolean; invite: boolean; revokeInvitation: boolean; cancelRfq: boolean; snapshot: boolean; requestCorrection: boolean }
+export interface CaseCan { cancel: boolean; saveRfq: boolean; publishRfq: boolean; invite: boolean; revokeInvitation: boolean; cancelRfq: boolean; snapshot: boolean; requestCorrection: boolean; openDiscussion: boolean }
 
 /** `gates.beforeDeadline` = the request's quote deadline has not passed (G-Window): no invitation after it. */
 export function canCase(actor: Actor, status: string, assignmentPerms: string[], gates: { beforeDeadline?: boolean; beforeDecideBy?: boolean } = {}): CaseCan {
@@ -99,6 +115,7 @@ export function canCase(actor: Actor, status: string, assignmentPerms: string[],
     cancel: ok('case.cancel'), saveRfq: ok('rfq.save'), publishRfq: ok('rfq.publish'), invite: ok('invitation.add') && gates.beforeDeadline !== false,
     revokeInvitation: ok('invitation.revoke'), cancelRfq: ok('rfq.cancel'),
     snapshot: ok('comparison.snapshot'), requestCorrection: ok('correction.request') && gates.beforeDecideBy !== false,
+    openDiscussion: ok('room.open') && status !== 'Discussion open' && gates.beforeDecideBy !== false,
   };
 }
 
@@ -111,4 +128,14 @@ export function canQuote(actor: Actor, assignmentPerms: string[], q: { rfqOpen: 
   // G-Window: free revisions until the quote deadline; an answer to a correction until decide-by.
   const answer = q.quoteStatus === 'correction_requested' && q.quoteValid && q.beforeDecideBy !== false;
   return { submit: perm && q.beforeDeadline && q.quoteStatus === null, revise: perm && ((q.beforeDeadline && live) || answer), withdraw: perm && (live || (q.quoteStatus === 'correction_requested' && q.quoteValid)) };
+}
+
+export interface RoomCan { post: boolean; addAgenda: boolean; resolveAgenda: boolean; addNote: boolean; close: boolean; revokeParticipant: boolean }
+
+/** Room buttons, for an active participant. `assignmentPerms` are the person's case-assignment permissions. */
+export function canRoom(actor: Actor, roomStatus: string, assignmentPerms: string[]): RoomCan {
+  const perms = [...assignmentPerms, ROOM_PARTICIPANT];
+  const ok = (name: string) => roomStatus === 'open' && actor.orgStatus === 'approved' && hasPermission(actor, ACTIONS[name], perms);
+  return { post: ok('room.message.post'), addAgenda: ok('room.agenda.add'), resolveAgenda: ok('room.agenda.resolve'), addNote: ok('room.note.add'),
+    close: ok('room.close'), revokeParticipant: ok('room.participant.revoke') };
 }

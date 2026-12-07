@@ -59,8 +59,8 @@ export function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E161C">
-<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m3b"><link rel="stylesheet" href="/static/vault.css?v=m3a">
-<script src="/static/light.js?v=m3b" defer></script></head>
+<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m4a"><link rel="stylesheet" href="/static/vault.css?v=m3a">
+<script src="/static/light.js?v=m4a" defer></script></head>
 <body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${VAULT}${top}
 <main id="main" tabindex="-1" class="${opts.publicPage ? '' : 'work'}">${body}</main>
 <footer><div class="wrap"><span>Synthetic demo with fictional people, organizations and cases. No real data, prices, trades or messages.${opts.publicPage ? '' : ' Local only.'}</span>
@@ -90,12 +90,12 @@ export function publicPage(ctx: PageCtx): string {
     ['Request and invite', 'The buyer describes the lot (mass, fineness, delivery, deadlines) and invites named suppliers.', 'built', 'Built (m2)'],
     ['Quote in private', 'Each supplier quotes privately. Nobody sees another supplier, their price or the invitation list.', 'built', 'Built (m2)'],
     ['Compare and correct', 'Like-for-like comparison. Missing costs show as gaps, never as zero; the buyer can ask for a correction.', 'built', 'Built (m3)'],
-    ['Open a discussion', 'The buyer opens one private discussion with one supplier. It is not an order and moves no money.', 'next', 'Comes in m4'],
+    ['Open a discussion', 'The buyer opens one private discussion with one supplier. It is not an order and moves no money.', 'built', 'Built (m4)'],
   ];
   const workspaces: Array<[string, string, string, string]> = [
-    ['Buyer desk', 'Cases, requests, comparison and the decision to open a discussion.', 'built', 'm3: requests, quotes, comparison'],
-    ['Supplier desk', 'Invitations and the supplier\'s own quotes. Never competitors.', 'built', 'm3: invitations, own quotes, corrections'],
-    ['Deal room', 'One private room per request: thread, agenda, private notes.', 'next', 'm4'],
+    ['Buyer desk', 'Cases, requests, comparison and the decision to open a discussion.', 'built', 'm4: requests, quotes, comparison, discussion'],
+    ['Supplier desk', 'Invitations and the supplier\'s own quotes. Never competitors.', 'built', 'm4: invitations, own quotes, corrections, room'],
+    ['Deal room', 'One private room per request: thread, agenda, private notes.', 'built', 'm4: one room per request'],
     ['Organization console', 'Members of one\'s own organization; revoke access.', 'built', 'm1: minimal'],
     ['Operations desk', 'Control tower with case metadata only.', 'built', 'm1: control tower'],
     ['Review queue', 'Organization review by two independent reviewers.', 'later', 'Later'],
@@ -165,7 +165,7 @@ export function publicPage(ctx: PageCtx): string {
         <figure class="show wide"><div class="show-stage pour-stage" aria-hidden="true">
             <div class="mould"><span class="melt"></span>
               <ol class="marks"><li>Open case</li><li>Request</li><li>Private quotes</li><li>Compare</li><li>Discussion</li></ol></div></div>
-          <figcaption><b>The pour.</b> A case fills step by step, like a mould. In the demo the first four steps are built so far (m1 to m3).</figcaption></figure>
+          <figcaption><b>The pour.</b> A case fills step by step, like a mould. In the demo all five steps are built (m1 to m4); JARVIS comes in m5.</figcaption></figure>
       </div>
     </div></section>
 
@@ -215,7 +215,7 @@ export function publicPage(ctx: PageCtx): string {
 
     <section class="section" aria-labelledby="h-road"><div class="wrap">
       <p class="eyebrow">Build roadmap</p><h2 id="h-road">Where the demo stands.</h2>
-      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm3' ? 'now' : n < 'm3' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm3' ? 'Now · ' : n < 'm3' ? 'Built · ' : ''}${d}</small></li>`)}</ol>
+      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm4' ? 'now' : n < 'm4' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm4' ? 'Now · ' : n < 'm4' ? 'Built · ' : ''}${d}</small></li>`)}</ol>
     </div></section>
 
     <section class="section" id="contact" aria-labelledby="h-contact" style="padding-bottom:4rem"><div class="wrap">
@@ -296,7 +296,6 @@ export function deskPage(ctx: PageCtx, cases: CaseView[], idemKey: string, messa
           <ul class="checks">${isBuyer ? html`<li>Open a case, write and publish a request</li><li>Invite approved suppliers; revoke an invitation</li><li>Compare the quotes with their gaps; ask a supplier for a correction</li>` : html`<li>See the cases you are invited to</li><li>Quote, revise before the deadline, or withdraw</li>`}
             <li>See your organization's actions on your cases</li></ul></div>
         <div class="card"><h3>Coming next</h3>
-          <p class="note"><span class="chip next">m4</span> One private discussion room</p>
           <p class="note" style="margin:0"><span class="chip later">m5</span> JARVIS: not built yet (m5).</p></div>
       </aside>
     </div>`, ctx);

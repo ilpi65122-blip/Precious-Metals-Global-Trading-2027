@@ -353,3 +353,39 @@ aside .card dl + h3 { margin-top: 1.1rem; }
 .cmp-actions { margin-top: 1rem; display: grid; gap: .6rem; }
 @media (max-width: 860px) { .cmp-grid { grid-template-columns: 1fr; gap: 1rem; } .cmp-col { grid-row: auto; display: block; } .cmp-col dl { grid-template-rows: none; } }
 @media (max-width: 420px) { .cmp-row { grid-template-columns: 6.2rem minmax(0, 1fr); } }
+
+/* ---------- m4: open discussion and the room ---------- */
+.cmp-open { margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.cmp-open .btn { width: 100%; justify-content: center; text-align: center; white-space: normal; }
+.confirm { max-width: 46rem; margin-inline: auto; }
+.confirm .checks { margin: 1rem 0; }
+.confirm .actions { display: flex; flex-wrap: wrap; gap: .7rem; justify-content: space-between; margin-top: 1.2rem; }
+.ack { border: 1px solid var(--line-2); border-radius: var(--r); padding: 1rem 1.1rem; margin: 1rem 0; }
+.ack legend { font-weight: 800; color: var(--gold-hi); padding: 0 .4rem; }
+.tick { display: flex; gap: .7rem; align-items: flex-start; padding: .55rem 0; min-height: 44px; color: var(--ivory); font-weight: 600; }
+.tick input { width: 1.35rem; height: 1.35rem; flex: 0 0 auto; margin-top: .1rem; accent-color: var(--gold); }
+.boundary { border-left: 3px solid var(--gold); padding: .6rem .9rem; background: var(--panel); border-radius: 0 var(--r) var(--r) 0; }
+.room-nav { display: none; gap: .5rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.room-nav a { border: 1px solid var(--line); border-radius: 999px; padding: .55rem .95rem; min-height: 44px; display: inline-flex; align-items: center; color: var(--ivory); text-decoration: none; font-weight: 600; background: var(--panel); }
+.room-nav a:hover { border-color: var(--gold); }
+.thread, .notes, .agenda, .people { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .7rem; }
+.thread li, .notes li { border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; padding: .7rem .9rem; background: var(--panel); max-width: 92%; overflow-wrap: anywhere; }
+.thread li.mine { justify-self: end; border-radius: 14px 14px 4px 14px; border-color: var(--line-2); background: var(--panel-2); }
+.thread .who, .notes .who { margin: 0 0 .2rem; font-weight: 700; color: var(--gold-hi); font-size: .9rem; }
+.thread .t, .notes .t { color: var(--muted); font-weight: 500; margin-left: .4rem; }
+.thread .msg, .notes .msg { margin: 0; white-space: pre-wrap; color: var(--ivory); }
+.notes li { max-width: 100%; border-style: dashed; }
+.agenda li { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; align-items: start; padding: .6rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.agenda li form { grid-column: 2; }
+.agenda .box { font-size: 1.2rem; line-height: 1.3; color: var(--gold); }
+.agenda li.resolved .what { color: var(--soft); }
+.agenda .what .note { display: block; margin: .1rem 0 0; }
+.chip.gapchip { border-color: var(--bad); color: #FFD9D1; }
+button.small { padding: .45rem .9rem; font-size: .9rem; }
+.people li { display: grid; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.room-form { display: grid; gap: .45rem; margin-top: .6rem; }
+.room-form textarea, .room-form input[type=text] { width: 100%; }
+.room-form p { margin: .3rem 0 0; }
+textarea { resize: vertical; }
+.room-form textarea, .room-form input[type=text] { max-width: none; }
+@media (max-width: 860px) { .room-nav { display: flex; } .thread li { max-width: 100%; } .confirm .actions > * { flex: 1 1 100%; justify-content: center; } }

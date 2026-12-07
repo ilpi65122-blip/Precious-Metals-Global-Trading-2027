@@ -81,7 +81,8 @@ async function quotesOf(tx: Tx, caseId: string, k: Clock): Promise<QuoteView[]> 
     }));
     const cur = revisions.find((r) => r.state === 'current')!;
     const lbl = q.status === 'expired' ? `Validity ended at ${cur.validUntil}` : q.status === 'withdrawn' ? 'Withdrawn by the supplier'
-      : q.status === 'under_review' ? 'Under review' : q.status === 'correction_requested' ? 'Returned for correction' : q.status;
+      : q.status === 'under_review' ? 'Under review' : q.status === 'correction_requested' ? 'Returned for correction'
+      : q.status === 'selected' ? 'Selected for the discussion' : q.status === 'not_selected' ? 'Not selected' : q.status;
     return {
       id: q.id, supplierOrgId: q.supplier_org_id, status: q.status, label: lbl, currentRevisionNo: q.current_revision_no, validUntil: cur.validUntil,
       valid: LIVE.includes(q.status) && new Date(cur.validUntilAt) > k.now, openGaps: cur.gaps.filter((g) => g.status === 'open').map((g) => g.field), revisions,
@@ -99,11 +100,15 @@ export interface BuyerRequest {
 export interface CompareColumn {
   supplier: string; letter: string; quoteId: string; revision: RevisionView; status: string; openGaps: string[];
   knownTotal: string | null; validLeft: string | null; selectable: string; blocked: boolean; history: string[]; canReturn: boolean;
+  /** m4: a discussion could be opened on this quote now (current, valid, under review, supplier active). */
+  canOpen: boolean; gaps: GapView[];
 }
 export interface Comparison {
   columns: CompareColumn[];
   /** The snapshot that matches the live set, or else the newest one (then `current` is false: a quote changed). */
   reviewed: { id: string; label: string; at: string; current: boolean } | null;
+  /** m4: the discussion that closed this request, if any. The comparison is then read-only. */
+  discussion: { roomId: string; status: string; supplier: string; snapshot: string } | null;
 }
 
 /** The buyer's whole view of the request on her case. Call only after getCase() succeeded for the same person. */
@@ -128,13 +133,14 @@ export async function buyerRequest(db: Db, actor: Actor, caseId: string): Promis
       const q = i.quote!; const cur = q.revisions.find((r) => r.state === 'current')!;
       const left = Math.floor((new Date(cur.validUntilAt).getTime() - k.now.getTime()) / 60000);
       const reasonNo = i.orgStatus !== 'approved' ? 'Supplier organization not active' : q.status === 'correction_requested' ? 'Returned for correction'
-        : q.status === 'withdrawn' ? 'Withdrawn by the supplier' : q.status === 'expired' ? q.label : null;
+        : q.status === 'withdrawn' ? 'Withdrawn by the supplier' : q.status === 'expired' ? q.label : q.status === 'not_selected' ? 'Not selected' : null;
       const live = q.status === 'under_review' || q.status === 'correction_requested';
       return {
         supplier: i.supplier, letter: i.letter, quoteId: q.id, revision: cur, status: q.status, openGaps: live ? q.openGaps : cur.gaps.filter((g) => g.status === 'open').map((g) => g.field),
         knownTotal: cur.goodsPlusFreight, validLeft: live && left > 0 ? (left >= 60 ? `${Math.floor(left / 60)} h` : `${left} min`) : null,
-        selectable: reasonNo ? `no · ${reasonNo}` : q.openGaps.length ? `yes, with ${q.openGaps.length} ${q.openGaps.length === 1 ? 'gap' : 'gaps'} to acknowledge` : 'yes',
+        selectable: q.status === 'selected' ? 'selected for the discussion' : reasonNo ? `no · ${reasonNo}` : q.openGaps.length ? `yes, with ${q.openGaps.length} ${q.openGaps.length === 1 ? 'gap' : 'gaps'} to acknowledge` : 'yes',
         blocked: !!reasonNo, canReturn: q.status === 'under_review' && i.orgStatus === 'approved',
+        canOpen: q.status === 'under_review' && i.orgStatus === 'approved' && left > 0, gaps: cur.gaps.filter((g) => g.status === 'open'),
         history: q.revisions.filter((r) => r.state !== 'current').map((r) => `r${r.revisionNo} ${r.correction ? 'returned for correction' : 'superseded'}`),
       };
     });
@@ -142,12 +148,18 @@ export async function buyerRequest(db: Db, actor: Actor, caseId: string): Promis
     const snaps = await tx.query('SELECT id, seq, hash, created_at FROM comparison_snapshots WHERE case_id = $1 ORDER BY seq DESC', [caseId]);
     const hit = snaps.find((x: any) => x.hash === live.hash) ?? snaps[0];
     const reviewed = hit ? { id: hit.id as string, label: `S-${hit.seq}`, at: label(k, hit.created_at), current: hit.hash === live.hash } : null;
-    return { rfq, draftInvitees, suppliers, invitations, comparison: { columns, reviewed } };
+    const room = (await tx.query(
+      `SELECT r.id, r.status, o.name || ' (' || o.letter || ')' AS supplier, 'S-' || s.seq AS snapshot
+         FROM rooms r JOIN organizations o ON o.id = r.supplier_org_id JOIN comparison_snapshots s ON s.id = r.snapshot_id WHERE r.case_id = $1`, [caseId]))[0];
+    const discussion = room ? { roomId: room.id as string, status: room.status as string, supplier: room.supplier as string, snapshot: room.snapshot as string } : null;
+    return { rfq, draftInvitees, suppliers, invitations, comparison: { columns, reviewed, discussion } };
   });
 }
 
 export interface SupplierCase {
   c: CaseView; buyer: string; rfq: RfqView; invitation: { id: string; version: number; status: string }; quote: QuoteView | null;
+  /** m4: 'open' or 'closed' when this person is an active participant of the case's room; else null. */
+  room: string | null;
   perms: string[]; state: { rfqOpen: boolean; beforeDeadline: boolean; beforeDecideBy: boolean; quoteStatus: string | null; quoteValid: boolean };
 }
 
@@ -159,11 +171,17 @@ async function supplierBuild(tx: Tx, actor: Actor, row: any, k: Clock): Promise<
   if (!asg || !inv || !rfq) return null;
   const quote = (await quotesOf(tx, caseId, k))[0] ?? null;
   const open = rfq.status === 'open';
+  const room = ((await tx.query('SELECT status FROM rooms WHERE case_id = $1', [caseId]))[0]?.status as string | undefined) ?? null;
   let status: string; let responsible = '—'; let nextAction = 'none';
   if (rfq.status === 'expired' && (!quote || quote.status !== 'expired')) status = 'Request expired';
   else if (rfq.status === 'cancelled') status = 'Request cancelled';
   else if (quote?.status === 'expired') status = 'Quote expired';
   else if (quote?.status === 'withdrawn') status = 'Quote withdrawn';
+  else if (quote?.status === 'selected') {
+    // m4: the selected supplier. The room is readable only by its active participants.
+    status = row.case_closed ? 'Closed' : 'Discussion open';
+    if (room === 'open') { responsible = `${row.buyer_person} (buyer) and ${actor.short} (you)`; nextAction = 'Discuss; close with a reason'; }
+  } else if (quote?.status === 'not_selected') status = 'Not selected';
   else if (quote?.status === 'correction_requested' && open) { status = 'Correction requested'; responsible = `${actor.short} (you)`; nextAction = rfq.beforeDecideBy ? 'Submit revised quote' : 'none'; }
   else if (quote) { status = 'Quote under review'; responsible = `${row.buyer_person} (buyer)`; nextAction = 'Waiting for the buyer'; }
   else if (open && rfq.beforeDeadline) { status = 'Invited to quote'; responsible = `${actor.short} (you)`; nextAction = 'Submit your quote'; }
@@ -174,14 +192,14 @@ async function supplierBuild(tx: Tx, actor: Actor, row: any, k: Clock): Promise<
     version: inv.version, gaps: quote && LIVE.includes(quote.status) ? quote.openGaps.length : 0, createdAt: isoOf(row.created_at),
     buyerOrg: `${row.buyer_name} (${row.buyer_letter})`,
   };
-  return { c, buyer: c.buyerOrg!, rfq, invitation: { id: inv.id, version: inv.version, status: inv.status }, quote, perms: asg.permissions,
+  return { c, buyer: c.buyerOrg!, rfq, invitation: { id: inv.id, version: inv.version, status: inv.status }, quote, room, perms: asg.permissions,
     state: { rfqOpen: open, beforeDeadline: rfq.beforeDeadline, beforeDecideBy: rfq.beforeDecideBy, quoteStatus: quote?.status ?? null, quoteValid: quote?.valid ?? false } };
 }
 
 /** A supplier's own slice of one case, or null (hidden: not invited, invitation revoked, assignment ended). */
 export async function supplierCase(db: Db, actor: Actor, caseId: string): Promise<SupplierCase | null> {
   return asReader(db, scope(actor), async (tx) => {
-    const row = (await tx.query('SELECT case_id, created_at, buyer_name, buyer_letter, buyer_person FROM supplier_cases WHERE case_id = $1', [caseId]))[0];
+    const row = (await tx.query('SELECT case_id, created_at, buyer_name, buyer_letter, buyer_person, case_closed FROM supplier_cases WHERE case_id = $1', [caseId]))[0];
     return row ? supplierBuild(tx, actor, row, await clock(tx)) : null;
   });
 }
@@ -189,7 +207,7 @@ export async function supplierCase(db: Db, actor: Actor, caseId: string): Promis
 export async function supplierCases(db: Db, actor: Actor): Promise<CaseView[]> {
   return asReader(db, scope(actor), async (tx) => {
     const k = await clock(tx);
-    const rows = await tx.query('SELECT case_id, created_at, buyer_name, buyer_letter, buyer_person FROM supplier_cases ORDER BY case_id');
+    const rows = await tx.query('SELECT case_id, created_at, buyer_name, buyer_letter, buyer_person, case_closed FROM supplier_cases ORDER BY case_id');
     const out: CaseView[] = [];
     for (const row of rows) { const s = await supplierBuild(tx, actor, row, k); if (s) out.push(s.c); }
     return out;

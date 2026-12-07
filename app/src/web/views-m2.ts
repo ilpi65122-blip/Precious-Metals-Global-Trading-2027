@@ -14,8 +14,8 @@ const many = (v: string | string[] | undefined) => (v === undefined ? [] : Array
 const INSURANCE = ['in freight', 'included in price', 'excluded'];
 const TAX = ['excluded', 'included'];
 
-const gapMark = (what: string) => html`<span class="gap-mark">${ICON.gap}<span>GAP · not stated</span><span class="sr-only"> (${what})</span></span>`;
-const syn = (v: string, cur: string) => html`<span class="amt">${group(v)} ${cur}</span>`;
+export const gapMark = (what: string) => html`<span class="gap-mark">${ICON.gap}<span>GAP · not stated</span><span class="sr-only"> (${what})</span></span>`;
+export const syn = (v: string, cur: string) => html`<span class="amt">${group(v)} ${cur}</span>`;
 
 function lotFacts(r: RfqView): Safe {
   return html`<dl class="facts">
@@ -119,7 +119,8 @@ function comparisonSection(ctx: PageCtx, c: CaseView, can: CaseCan, cmp: Compari
   const row = (k: string, v: unknown) => html`<div class="cmp-row"><dt>${k}</dt><dd>${v}</dd></div>`;
   return html`<section class="compare" aria-labelledby="h-compare"><h2 id="h-compare">Comparison</h2>
     <p class="note">Side by side, as received. No ranking and no "best". A blank is a gap, never zero, and a quote with gaps has no total. All amounts are synthetic (SYN), never market prices.</p>
-    ${rv ? (rv.current ? html`<p class="info" role="status" data-testid="reviewed">Reviewed as ${rv.label} at ${rv.at} · current</p>`
+    ${cmp.discussion ? html`<p class="info" role="status" data-testid="reviewed">Discussion ${cmp.discussion.status === 'open' ? 'open' : 'closed'} with ${cmp.discussion.supplier}, opened on snapshot ${cmp.discussion.snapshot}. This comparison is read-only. <a href="/cases/${c.id}/room">Go to the room</a></p>`
+      : rv ? (rv.current ? html`<p class="info" role="status" data-testid="reviewed">Reviewed as ${rv.label} at ${rv.at} · current</p>`
       : html`<p class="alert" role="status" data-testid="reviewed">A quote changed since you reviewed it. ${rv.label} (${rv.at}) is out of date.</p>`)
       : html`<p class="note" data-testid="reviewed">Not reviewed yet.</p>`}
     <div class="cmp-grid" style="--cols:${cmp.columns.length}">${cmp.columns.map((col) => { const r = col.revision; return html`
@@ -142,11 +143,14 @@ function comparisonSection(ctx: PageCtx, c: CaseView, can: CaseCan, cmp: Compari
           <label for="corr-${col.letter}">Reason for ${col.supplier}</label>
           <input id="corr-${col.letter}" type="text" name="reason" required maxlength="500" placeholder="Please state freight, insurance and tax status.">
           <button type="submit" class="ghost">Request missing information from ${col.supplier}</button></form>` : ''}
+        ${can.openDiscussion && col.canOpen ? (rv?.current
+          ? html`<p class="cmp-open"><a class="btn" data-testid="open-${col.letter}" href="/cases/${c.id}/discussion/new?revision=${r.id}">Open discussion with ${col.supplier} …</a></p>`
+          : html`<p class="note cmp-open" data-testid="open-${col.letter}-blocked">To open a discussion with ${col.supplier}, mark this comparison as reviewed first.</p>`) : ''}
       </article>`; })}</div>
     <div class="cmp-actions">
       ${can.snapshot ? html`<form method="post" action="/cases/${c.id}/comparison/review"><input type="hidden" name="expectedVersion" value="${c.version}">
         <button type="submit" ${rv?.current ? new Safe('class="ghost"') : ''}>Mark this comparison as reviewed as ${a.orgName} (${a.orgLetter})</button></form>` : ''}
-      <p class="note">"Selectable" says what would block opening a discussion. Opening a discussion comes in m4; "Ask JARVIS to explain" comes in m5 (not built yet). Opening a discussion will not accept a quote, place an order or move funds (legal effect open, pending review).</p>
+      <p class="note">"Selectable" says what would block opening a discussion. Opening a discussion does not accept a quote, place an order or move funds. It is not intended to form a contract (legal effect open, pending review). "Ask JARVIS to explain" comes in m5 (not built yet).</p>
     </div></section>`;
 }
 
@@ -217,9 +221,15 @@ export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, t
       <input id="q-valid" type="text" name="validUntil" required placeholder="D3 17:00" value="${v('validUntil', cur?.validUntil)}">
       <div class="actions"><button type="submit">Submit revision ${nextNo} as ${a.orgName} (${a.orgLetter})</button></div>
     </form>` : '';
-  const why = !q && !can.submit ? (a.orgStatus !== 'approved' ? 'Supplier organization not active' : r.status !== 'open' ? `The request is ${r.status}.` : 'Quote deadline passed')
+  const why = !q && !can.submit ? (a.orgStatus !== 'approved' ? 'Supplier organization not active' : r.status !== 'open' ? `The request is ${r.status === 'closed_selected' ? 'closed' : r.status}.` : 'Quote deadline passed')
     : q && !can.revise ? (a.orgStatus !== 'approved' ? 'Supplier organization not active' : q.status === 'expired' ? `${q.label}. An expired quote is final.` : q.status === 'withdrawn' ? 'You withdrew this quote. That is final.'
-      : r.status !== 'open' ? `The request is ${r.status}.` : q.status === 'correction_requested' ? 'Decide-by passed' : 'Quote deadline passed: no free revision.') : null;
+      : q.status === 'not_selected' ? 'Closed by the buyer · Not selected. You are not told who was selected, or at what price.'
+      : q.status === 'selected' ? null
+      : r.status !== 'open' ? `The request is ${r.status === 'closed_selected' ? 'closed' : r.status}.` : q.status === 'correction_requested' ? 'Decide-by passed' : 'Quote deadline passed: no free revision.') : null;
+  const roomCard = q?.status === 'selected' ? html`<section class="card" aria-labelledby="h-room-link"><h2 id="h-room-link">Discussion</h2>
+    ${s.room ? html`<p>The buyer opened a private discussion with you on your revision ${q.currentRevisionNo}. It does not accept your quote, place an order or move funds.</p>
+      <p><a class="btn" href="/cases/${c.id}/room" data-testid="room-link">Go to the room${s.room === 'closed' ? ' (closed, read-only)' : ''}</a></p>`
+      : html`<p class="note" data-testid="room-hidden">Your organization's quote was selected for a discussion. You are not a participant in the room.</p>`}</section>` : '';
   return page(c.id, html`
     <div class="ingot-stage"><section class="ingot" aria-labelledby="case-title"><p class="over">Invitation · from ${s.buyer}</p>
       <h1 id="case-title">${c.id}</h1><p class="stamp">${r.metal} · ${group(r.fineG)} fine g · ${r.region} · ${r.currency}</p></section></div>
@@ -229,6 +239,7 @@ export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, t
       <div>
         <section class="card" aria-labelledby="h-req"><h2 id="h-req">The request ${r.number}</h2>
           <p class="note">From ${s.buyer}. You see the lot, delivery and deadlines. You never see who else is invited.</p>${lotFacts(r)}</section>
+        ${roomCard}
         ${form}
         ${why ? html`<p class="info" data-testid="quote-closed">${why}</p>` : ''}
         ${can.withdraw ? html`<form method="post" action="/cases/${c.id}/quote/withdraw" class="card">

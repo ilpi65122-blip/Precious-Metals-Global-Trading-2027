@@ -25,7 +25,8 @@ export interface CaseView { id: string; status: string; responsible: string; nex
 
 const CASE_SELECT = `
   SELECT c.id, c.status, c.next_action, c.deadline, c.version, c.open_gaps,
-         CASE WHEN c.status = 'Request issued' THEN 'Invited suppliers' ELSE coalesce(u.short_name || ' (' || o.letter || ')', '—') END AS responsible,
+         CASE WHEN c.status = 'Request issued' THEN 'Invited suppliers' WHEN c.status = 'Discussion open' THEN coalesce(room_responsible(c.id), '—')
+              ELSE coalesce(u.short_name || ' (' || o.letter || ')', '—') END AS responsible,
          c.created_at, cb.display_name AS opened_by, bo.name || ' (' || bo.letter || ')' AS buyer_org
     FROM cases c
     LEFT JOIN users cb ON cb.id = c.created_by

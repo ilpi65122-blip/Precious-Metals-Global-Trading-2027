@@ -97,6 +97,23 @@ The operator role has no grant on any m2 table.
 Row-level security: `comparison_snapshots` buyer only; `correction_requests` buyer, or `supplier_org_id = app.org_id` while
 invited. The operator role has no grant on either.
 
+## m4 tables (migration `005_discussion_room`)
+
+| Table | Key columns | Rules |
+|---|---|---|
+| `rooms` | `id uuid PK`, `case_id UNIQUE`, `rfq_id UNIQUE` (one room per request, D-1), `quote_id UNIQUE`, `selected_revision_id` with FK `(selected_revision_id, rfq_id)` → `quote_revisions (id, rfq_id)`, `snapshot_id` FK, `buyer_org_id`, `supplier_org_id`, `status` open/closed, `case_version`, `opened_*`, `closed_*`, `close_reason` | `CHECK (buyer_org_id <> supplier_org_id)`; insert trigger: current revision, quote under review and valid, request open, snapshot of this case holding the revision; update trigger: what was selected never changes, a closed room never changes; no delete, no truncate |
+| `room_participants` | `(room_id, user_id) PK`, `org_id`, `status` active/revoked, `revoked_*`, `revoke_reason` | FK `(user_id, org_id)` → memberships; organization must be one of the room's two; revoked is final |
+| `room_agenda_items` | `id`, `room_id`, `seq`, `body` 1–200, `source` participant/gap, `gap_id UNIQUE` (a carried gap), `status` open/resolved, `added_*`, `resolved_*` | only "mark resolved, once" may change a row |
+| `room_messages` | `id`, `room_id`, `seq`, `author_user_id`, `author_org_id`, `body` 1–2000, `posted_at` | append-only |
+| `room_notes` | `id`, `room_id`, `org_id`, `author_user_id`, `body` 1–2000, `created_at` | append-only; private to `org_id` |
+
+A trigger on the last three refuses a write unless the room is open and the writer is an active participant.
+`outbox_events` gains `room_id` (only active participants read the event) and `private_org_id` (only that organization).
+Row-level security: function `app_in_room(room_id)` (this person, in this organization, active participant, case still
+visible); `room_notes` also `org_id = app.org_id`. The operator role has no grant on any m4 table; the views
+`case_metadata` and `CASE_SELECT` name the active participants through `room_responsible(case_id)` (names only).
+`supplier_cases` gains `case_closed`. Still no table for orders, payments, title, custody, signatures or fees.
+
 ## Reset
 
 `demo.reset` (Priya's button or `npm run demo:reset`) runs, in one transaction:

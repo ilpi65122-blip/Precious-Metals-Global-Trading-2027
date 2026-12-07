@@ -8,7 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Db } from './db/db.js';
 import { loadActor, isActive, type Actor } from './engine/actor.js';
-import { canGlobal, canCase, canQuote } from './engine/transitions.js';
+import { canGlobal, canCase, canQuote, canRoom } from './engine/transitions.js';
 import { apply, resetDemo, auditDeniedRead, type ApplyRequest } from './engine/workflow.js';
 import { EngineError } from './engine/errors.js';
 import * as reads from './reads.js';
@@ -16,6 +16,8 @@ import * as views from './web/views.js';
 import * as m2 from './reads-m2.js';
 import * as views2 from './web/views-m2.js';
 import { loadSample } from './engine/sample.js';
+import * as m4 from './reads-m4.js';
+import * as views4 from './web/views-m4.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const COOKIE = 'pmgt_session';
@@ -181,6 +183,70 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   caseAction('/cases/:id/comparison/review', () => ({ action: 'comparison.snapshot', payload: {}, info: (r) => `Reviewed as ${r.label}.` }));
   caseAction('/cases/:id/corrections', (b) => ({ action: 'correction.request', payload: { revisionId: b.revisionId, reason: b.reason }, info: () => 'Correction requested. The supplier sees your reason only.' }));
   caseAction('/cases/:id/quote/withdraw', (b) => ({ action: 'quote.withdraw', payload: { reason: b.reason }, info: () => 'Quote withdrawn.' }));
+
+  // ---------- m4: open a discussion, and the room ----------
+  const notFoundPage = async (req: FastifyRequest, reply: FastifyReply) => sendHtml(reply, views.notFoundPage(req.actor ? await ctx(req) : { actor: null, can: null, clock: null, path: '' }), 404);
+  app.get('/cases/:id/discussion/new', async (req, reply) => {
+    const id = (req.params as any).id as string; const q = req.query as any;
+    if (!req.actor) return notFoundPage(req, reply);
+    const found = await reads.getCase(db, req.actor, id);
+    const br = found && await m2.buyerRequest(db, req.actor, id);
+    const col = br?.comparison.columns.find((x) => x.revision.id === q.revision);
+    if (!found || !br || !col) { await auditDeniedRead(db, identity(req.actor), 'discussion.confirm.view', 'case', id); return notFoundPage(req, reply); }
+    const can = canCase(req.actor, found.c.status, found.assignmentPerms, { beforeDeadline: br.rfq?.beforeDeadline, beforeDecideBy: br.rfq?.beforeDecideBy });
+    if (!can.openDiscussion) return reply.redirect(back(id, 'msg', br.comparison.discussion ? 'Another quote is already selected' : 'A discussion cannot be opened on this case now.'), 303);
+    const others = br.comparison.columns.filter((x) => x.quoteId !== col.quoteId && (x.status === 'under_review' || x.status === 'correction_requested')).map((x) => x.supplier);
+    return sendHtml(reply, views4.discussionConfirmPage(await ctx(req), found.c, col, br.comparison, others, randomUUID(), typeof q.msg === 'string' ? q.msg.slice(0, 300) : undefined));
+  });
+  app.post('/cases/:id/discussion', async (req, reply) => {
+    const id = (req.params as any).id as string;
+    if (!req.actor) return notFoundPage(req, reply);
+    const b = (req.body ?? {}) as any;
+    try {
+      await apply(db, { caseId: id, action: 'room.open', actor: identity(req.actor), expectedVersion: b.expectedVersion, idempotencyKey: b.idempotencyKey || null,
+        payload: { revisionId: b.revisionId, snapshotId: b.snapshotId, acknowledgedGaps: list(b.ack) } });
+      return reply.redirect(`/cases/${encodeURIComponent(id)}/room?info=${encodeURIComponent('Discussion opened. Nothing was accepted, ordered or paid.')}`, 303);
+    } catch (e) {
+      if (e instanceof EngineError && e.status !== 404) {
+        if (e.code === 'invalid_input' && typeof b.revisionId === 'string' && /^[0-9a-f-]{36}$/i.test(b.revisionId)) {
+          return reply.redirect(`/cases/${encodeURIComponent(id)}/discussion/new?revision=${b.revisionId}&msg=${encodeURIComponent(e.message)}`, 303);
+        }
+        return reply.redirect(back(id, 'msg', e.message), 303);
+      }
+      return pageError(req, reply, e);
+    }
+  });
+  app.get('/cases/:id/room', async (req, reply) => {
+    const id = (req.params as any).id as string; const q = req.query as any;
+    if (!req.actor) return notFoundPage(req, reply);
+    const room = await m4.roomView(db, req.actor, id);
+    const cv = room && ((await reads.getCase(db, req.actor, id))?.c ?? (await m2.supplierCase(db, req.actor, id))?.c);
+    if (!room || !cv) { await auditDeniedRead(db, identity(req.actor), 'room.view', 'room', id); return notFoundPage(req, reply); }
+    return sendHtml(reply, views4.roomPage(await ctx(req), cv, room, canRoom(req.actor, room.status, room.perms), [randomUUID(), randomUUID(), randomUUID()],
+      typeof q.msg === 'string' ? q.msg.slice(0, 300) : undefined, typeof q.info === 'string' ? q.info.slice(0, 300) : undefined));
+  });
+  /** A form post that runs one room action, then returns to the room. */
+  function roomPost(path: string, build: (b: any, params: any) => { action: string; payload: Record<string, unknown>; anchor?: string; info?: string }) {
+    app.post(path, async (req, reply) => {
+      const id = (req.params as any).id as string;
+      if (!req.actor) return notFoundPage(req, reply);
+      const b = (req.body ?? {}) as any; const spec = build(b, req.params);
+      const room = `/cases/${encodeURIComponent(id)}/room`;
+      try {
+        await apply(db, { caseId: id, action: spec.action, actor: identity(req.actor), payload: spec.payload, idempotencyKey: b.idempotencyKey || null });
+        return reply.redirect(`${room}${spec.info ? `?info=${encodeURIComponent(spec.info)}` : ''}${spec.anchor ?? ''}`, 303);
+      } catch (e) {
+        if (e instanceof EngineError && e.status !== 404) return reply.redirect(`${room}?msg=${encodeURIComponent(e.message)}`, 303);
+        return pageError(req, reply, e);
+      }
+    });
+  }
+  roomPost('/cases/:id/room/messages', (b) => ({ action: 'room.message.post', payload: { body: b.body }, anchor: '#h-thread' }));
+  roomPost('/cases/:id/room/agenda', (b) => ({ action: 'room.agenda.add', payload: { body: b.body }, anchor: '#h-agenda' }));
+  roomPost('/cases/:id/room/agenda/:itemId/resolve', (_b, p) => ({ action: 'room.agenda.resolve', payload: { agendaItemId: p.itemId }, anchor: '#h-agenda' }));
+  roomPost('/cases/:id/room/notes', (b) => ({ action: 'room.note.add', payload: { body: b.body }, anchor: '#h-notes' }));
+  roomPost('/cases/:id/room/participants/:userId/revoke', (b, p) => ({ action: 'room.participant.revoke', payload: { userId: p.userId, reason: b.reason }, info: 'Participant revoked.' }));
+  roomPost('/cases/:id/room/close', (b) => ({ action: 'room.close', payload: { reason: b.reason }, info: 'Discussion closed.' }));
 
   app.post('/cases/:id/cancel', async (req, reply) => {
     const id = (req.params as any).id as string;
@@ -357,6 +423,14 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       const id = (req.params as any).id as string;
       if (await reads.getCase(db, req.actor!, id)) return (await m2.buyerRequest(db, req.actor!, id)).comparison;
       await auditDeniedRead(db, identity(req.actor!), 'comparison.view', 'case', id); return notFoundJson(reply);
+    });
+    // m4: the room, for its active participants only (anyone else: 404).
+    api.get('/cases/:id/room', async (req, reply) => {
+      const id = (req.params as any).id as string;
+      const room = await m4.roomView(db, req.actor!, id);
+      if (!room) { await auditDeniedRead(db, identity(req.actor!), 'room.view', 'room', id); return notFoundJson(reply); }
+      const { perms, ...view } = room;
+      return { room: view, can: canRoom(req.actor!, room.status, perms) };
     });
     api.get('/tower/orgs', async (req, reply) => {
       if (!req.actor!.grants.includes('tower.view')) { await auditDeniedRead(db, identity(req.actor!), 'tower.view', 'tower', null); return notFoundJson(reply); }

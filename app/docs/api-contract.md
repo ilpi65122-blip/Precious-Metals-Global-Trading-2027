@@ -406,3 +406,110 @@ drafts and the revision-comparison task (m5). The operator's routes and role sti
 
 m3 acceptance tests are `tests/acceptance/m3-*.test.ts`; the builder's engine smoke is `tests/engine/m3-smoke.test.ts`.
 A quick start for a test: `POST /api/demo/sample` as Priya gives the story of 6.2 (B r2, C r1 with three gaps, clock D1 11:30).
+
+## 8 m4: open discussion and room
+
+Section 8 adds to sections 1 to 7; where it differs, section 8 wins. Changed by m4: the buyer's `can{}` has one more flag
+(`openDiscussion`); a comparison column has two more fields (`canOpen`, `gaps`) and the comparison one more (`discussion`);
+the case statuses `Discussion open` and `Closed` are reachable; a supplier's own view has the statuses `Discussion open`,
+`Closed` and `Not selected`. Opening a discussion does not accept a quote, sign, order or move funds: no route, button or
+table for orders, payments, title, custody, signatures or fees exists (G-Boundary, test T11).
+
+### 8.1 Transition table (m4 rows; through `POST /api/actions` with `caseId`)
+
+| Action | Target (locked) | Who may | From (case status) | Effect | Payload | `expectedVersion` | Outbox type |
+|---|---|---|---|---|---|---|---|
+| `room.open` | case | buyer (`rfq.manage`) | `Quotes under review`, `Correction requested`, `Revised quote under review` (in `Discussion open` it answers 409 "Another quote is already selected") | one `rooms` row; two participants (the buyer who opens it; the supplier's person who submitted the revision, or another assigned person of that organization if that one has left); one agenda item per acknowledged gap (gap → `acknowledged_into_room`); the quote → `selected`; every other live quote → `not_selected`; invitations `active`/`quoted` → `closed`; the request → `closed_selected`; case → `Discussion open`, deadline none, gaps 0, version + 1 | `{ revisionId, snapshotId, acknowledgedGaps: [gapId] }` | case version, required | `room.opened` (read by the buyer and the selected supplier) plus, in the same transaction, one `gap.acknowledged` per gap (selected supplier) and one `quote.not_selected` per other live quote (that supplier only; payload `{}`: no winner, no price) |
+| `room.message.post` | room (case, then room) | active participant | `Discussion open` | one `room_messages` row | `{ body }` 1–2000 characters | none | `room.message.posted` |
+| `room.agenda.add` | room | active participant | `Discussion open` | one agenda item, `open` | `{ body }` 1–200 | none | `room.agenda.added` |
+| `room.agenda.resolve` | room | active participant | `Discussion open` | item `open` → `resolved` (once: again → 409 "This agenda item is already resolved"; unknown id → 404) | `{ agendaItemId }` | none | `room.agenda.resolved` |
+| `room.note.add` | room | active participant | `Discussion open` | one private note of the actor's organization | `{ body }` 1–2000 | none | `room.note.added` (read only inside that organization) |
+| `room.participant.revoke` | room | buyer participant (`rfq.manage`) | `Discussion open` | participant `active` → `revoked` (final). Not oneself (422 "You cannot revoke yourself"); already revoked → 409; unknown → 404 | `{ userId, reason }` reason 1–500 | none | `participant.revoked` |
+| `room.close` | room | active participant (either side) | `Discussion open` | room → `closed` with the reason; case → `Closed`, responsible none, next action none | `{ reason }` 1–500, required | none | `room.closed` |
+
+Every room action raises the case version by one and has one audit event and one outbox event. Room events carry
+`room_id`: only active participants read them. Message, agenda and note **texts never appear** in an audit event or an
+outbox payload (only a sequence number). An idempotency key (2.3) works on every action.
+
+Results: `room.open` → `{ caseId, status: "Discussion open", roomId, quoteId, revisionId, snapshotId, agendaItems, notSelected }`;
+`room.message.post` → `{ caseId, roomId, messageId, seq }`; `room.agenda.add` → `{ …, agendaItemId, seq }`;
+`room.agenda.resolve` → `{ …, agendaItemId, status: "resolved" }`; `room.note.add` → `{ …, noteId }`;
+`room.participant.revoke` → `{ …, userId, status: "revoked" }`; `room.close` → `{ caseId, roomId, status: "Closed" }`.
+
+Checks of `room.open`, in this order, after the engine's own (404 case not visible, idempotency, stale version 409,
+permission 403, state 409):
+1. a room exists → 409 `Another quote is already selected`;
+2. 422: `revisionId` missing; `snapshotId` missing ("snapshotId is required: mark the comparison as reviewed first");
+   `acknowledgedGaps` not a list of ids;
+3. revision not on this case → 404;
+4. 409 with the exact text: `Invitation revoked`; `Supplier organization not active`; `Decide-by passed`;
+   `Replaced by r3` (the current revision's number); `Returned for correction`; `Withdrawn by the supplier`;
+   `Validity ended at D2 12:00` (the revision's own valid-until; also for a quote already `expired`);
+5. snapshot not on this case → 404; its revision set differs from the live set → 409 `A quote changed since you reviewed it`;
+6. 422: an acknowledged id that is not an open gap of this revision; then `Acknowledge 1 open gap to continue` /
+   `Acknowledge 3 open gaps to continue` (the number still missing).
+As in 7.1, `Decide-by passed` is a safety net: at decide-by the sweep has already set the case to `Expired`, and the
+state check answers first.
+
+Denied: a supplier on `room.open` → 403 (sees the case, lacks `rfq.manage`); the supplier participant on
+`room.participant.revoke` → 403; anyone who is not an active participant, on any room action → 404 (also the not-selected
+supplier, other members and the admin of either organization, a revoked participant, the operator); after `room.close`
+every room action → 409 "Not possible: the case is Closed".
+
+### 8.2 Case status
+
+| Status | Buyer's view (and control tower) | Selected supplier's view | Not-selected supplier's view |
+|---|---|---|---|
+| `Discussion open` | responsible `Ana (A) and Cara (C)` (the active participants, buyer first), next action `Discuss; close with a reason`, deadline none, gaps 0 | `Discussion open` · `Ana (buyer) and Cara (you)` · `Discuss; close with a reason` (a person of that organization who is not an active participant: responsible `—`, next action `none`, no room link) | `Not selected` · `—` · `none` |
+| `Closed` | responsible `—`, next action `none` | `Closed` · `—` · `none` | `Not selected` |
+
+A supplier whose quote was withdrawn or expired before the room opened keeps that status; one that never quoted reads
+`Request closed`.
+
+### 8.3 Reads
+
+`GET /api/cases/:id/room` → for an active participant `{ room, can }`; anyone else 404 (with a denied audit event).
+`room`: `{ id, caseId, status: "open"|"closed", version, side: "buyer"|"supplier", buyer, supplier, rfqNumber, openedAt,
+closedAt, closedBy, closeReason, snapshot, selected, participants, agenda, messages, notes }`.
+`snapshot` is the label ("S-1") for the buyer and **null for the supplier** (a snapshot holds other quotes).
+`selected`: `{ revisionId, revisionNo, currency, priceBasis, unitPrice, goodsTotal, freight, insurance, taxStatus, knownTotal, validUntil }`
+(decimal strings; a blank is null, never zero). `participants`: `[{ userId, name: "Ana (A)", status, you, canBeRevoked }]`.
+`agenda`: `[{ id, seq, body, source: "gap"|"participant", status, addedBy, resolvedBy }]`; a carried gap reads
+"Freight not stated in r1 (acknowledged gap)" (also "Insurance …", "Tax status …"), in that order.
+`messages`: `[{ id, seq, author: "Ana (A)", mine, body, at }]`. `notes`: the reader's **own organization's** notes only.
+`can`: `{ post, addAgenda, resolveAgenda, addNote, close, revokeParticipant }`.
+
+`GET /api/cases/:id` (buyer) `can.openDiscussion`: true in the three review states before decide-by.
+`GET /api/cases/:id/comparison`: each column adds `canOpen` (current, valid, under review, supplier active) and `gaps`
+(`[{ id, field, status }]`, the open ones); the comparison adds `discussion`: null, or
+`{ roomId, status, supplier, snapshot }` once a room exists (the comparison is then read-only).
+Quote labels: `Selected for the discussion`, `Not selected`; a column's `selectable` then reads
+`selected for the discussion` or `no · Not selected`.
+
+Row-level security: `rooms`, `room_participants`, `room_agenda_items`, `room_messages` are read only by an active
+participant who can still see the case; `room_notes` also needs the reader's own organization. The operator role has no
+grant on any of them; the tower shows status and the responsible names only.
+
+### 8.4 HTML pages and form routes
+
+- `GET /cases/:id/discussion/new?revision=<id>`: the confirmation page, buyer only (others 404). It holds the texts
+  "Open discussion with Velmora Metals (C)?", "Snapshot S-1 · checked just now: current, valid, 3 gaps to acknowledge"
+  (or "… no gaps") in `data-testid="od-checked"`, one required tick box per gap (`name="ack"`), and the button
+  "Open discussion as Ardent Vale Bullion (A)" (`data-testid="od-submit"`). If it cannot be opened now:
+  `data-testid="od-blocked"` and no button.
+- `POST /cases/:id/discussion` (`expectedVersion`, `revisionId`, `snapshotId`, `ack`, `idempotencyKey`) → 303 to the room;
+  a refusal → 303 back with the reason, nothing saved.
+- `GET /cases/:id/room`: the room, for an active participant (others 404). Markers: `data-testid="room-stamp"`,
+  `"room-boundary"`, `"thread"`, `"agenda"`, `"notes"`, `"room-closed"`.
+- `POST /cases/:id/room/messages` (`body`), `/room/agenda` (`body`), `/room/agenda/:itemId/resolve`, `/room/notes` (`body`),
+  `/room/participants/:userId/revoke` (`reason`), `/room/close` (`reason`): each 303 back to the room.
+- Buyer's case page: per comparison column `data-testid="open-C"` (the link) or `"open-C-blocked"` (review first); after
+  the room exists the `reviewed` line reads "Discussion open with Velmora Metals (C), opened on snapshot S-1. This
+  comparison is read-only." Supplier's case page: `data-testid="room-link"`, or `"room-hidden"` for a non-participant;
+  the not-selected supplier: "Closed by the buyer · Not selected. You are not told who was selected, or at what price."
+
+### 8.5 Tests
+
+T4, T11, T12, T19, T3 (room part), the `room.open` parts of T2, T18 and T24, T1 rows, T13 and T14 rows for the seven
+actions, T21. Harness as in section 5; fault points as before. T4 (a), the race, needs PostgreSQL: on PGlite the two
+requests run one after the other.

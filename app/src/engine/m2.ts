@@ -17,6 +17,8 @@ export const DEMO_CURRENCY = 'SYN';
 export interface Extra {
   action: string; caseId: string | null; caseVersion: number | null; targetType: string; targetId: string;
   before: unknown; after: unknown; outbox: string; supplierOrgId: string | null; outboxPayload: Record<string, unknown>;
+  /** 'engine' = written by the engine inside the actor's own action (m4 room.open); default: the expiry sweep. */
+  by?: 'engine';
 }
 
 export interface Change {
@@ -32,6 +34,10 @@ export interface Change {
   result: Record<string, unknown>;
   /** Organization an outbox event is about; only that supplier and the buyer may read it. */
   supplierOrgId?: string | null;
+  /** m4: the event belongs to a room; only its active participants may read it. */
+  roomId?: string | null;
+  /** m4: the event is about a private note; only that organization may read it. */
+  privateOrgId?: string | null;
   /** Further events written in the same transaction by the system (the expiry sweep). */
   extras?: Extra[];
 }
@@ -222,7 +228,7 @@ export const conflict = (m: string) => new EngineError('invalid_state', m);
 
 // ---------- the actions ----------
 export async function performM2(tx: Tx, action: string, actor: Actor, payload: Record<string, unknown>,
-  locked: { lockedCase?: any; lockedInvitation?: any; lockedOrg?: any }): Promise<Change | null> {
+  locked: { lockedCase?: any; lockedInvitation?: any; lockedOrg?: any; lockedRoom?: any }): Promise<Change | null> {
   const c = locked.lockedCase;
   switch (action) {
     case 'rfq.save': case 'rfq.publish': {
@@ -371,6 +377,9 @@ export async function performM2(tx: Tx, action: string, actor: Actor, payload: R
       const m3 = await import('./m3.js');
       return action === 'comparison.snapshot' ? m3.snapshot(tx, c, actor) : m3.requestCorrection(tx, c, actor, payload);
     }
+    case 'room.open': return (await import('./m4.js')).openRoom(tx, c, actor, payload);
+    case 'room.message.post': case 'room.agenda.add': case 'room.agenda.resolve': case 'room.note.add': case 'room.participant.revoke': case 'room.close':
+      return (await import('./m4.js')).roomAction(tx, action, c, locked.lockedRoom, actor, payload);
     case 'org.suspend': case 'org.reinstate': {
       const o = locked.lockedOrg;
       const why = reason(payload.reason, true);

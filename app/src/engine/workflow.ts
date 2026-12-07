@@ -7,7 +7,7 @@ import { rebuildSchema } from '../db/migrate.js';
 import { seed } from '../../seed/seed.js';
 import { loadActor, isActive, type Actor } from './actor.js';
 import { EngineError } from './errors.js';
-import { ACTIONS, derive, hasPermission, type CaseStatus } from './transitions.js';
+import { ACTIONS, ROOM_PARTICIPANT, derive, hasPermission, type CaseStatus } from './transitions.js';
 import { faults } from './faults.js';
 import { performM2, sweep, type Change, type Extra } from './m2.js';
 
@@ -104,6 +104,7 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       let lockedCounter: any = null;
       let lockedInvitation: any = null;
       let lockedOrg: any = null;
+      let lockedRoom: any = null;
       if (def.target === 'case') {
         const caseId = typeof req.caseId === 'string' ? req.caseId : '';
         deniedTarget = { type: 'case', id: caseId || null };
@@ -128,6 +129,21 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
         deniedCase = lockedCase.id;
         deniedTarget = { type: 'invitation', id: lockedInvitation.id };
         assignmentPerms = asg.permissions;
+      } else if (def.target === 'room') {
+        // The case's room: hidden (404) unless the actor is assigned to the case and an active participant of the room.
+        const caseId = typeof req.caseId === 'string' ? req.caseId : '';
+        deniedTarget = { type: 'room', id: null };
+        lockedCase = (await tx.query('SELECT * FROM cases WHERE id = $1 FOR UPDATE', [caseId]))[0];
+        const asg = lockedCase && (await tx.query(
+          `SELECT permissions FROM case_assignments WHERE case_id = $1 AND user_id = $2 AND org_id = $3 AND status = 'active'
+             AND (expires_at IS NULL OR expires_at > now_demo())`, [caseId, actor.userId, actor.orgId]))[0];
+        lockedRoom = asg && (await tx.query('SELECT * FROM rooms WHERE case_id = $1 FOR UPDATE', [caseId]))[0];
+        const part = lockedRoom && (await tx.query(
+          `SELECT 1 FROM room_participants WHERE room_id = $1 AND user_id = $2 AND org_id = $3 AND status = 'active'`, [lockedRoom.id, actor.userId, actor.orgId]))[0];
+        if (!lockedCase || !asg || !lockedRoom || !part) throw new EngineError('not_found');
+        deniedCase = lockedCase.id;
+        deniedTarget = { type: 'room', id: lockedRoom.id };
+        assignmentPerms = [...asg.permissions, ROOM_PARTICIPANT];
       } else if (def.target === 'org') {
         const oid = payload.orgId;
         deniedTarget = { type: 'organization', id: typeof oid === 'string' ? oid.slice(0, 100) : null };
@@ -173,11 +189,11 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       if (!hasPermission(actor, def, assignmentPerms)) throw new EngineError('forbidden');
       if (def.from) {
         const state = lockedOrg?.status ?? lockedCase?.status ?? lockedMembership?.status;
-        if (!def.from.includes(state)) throw new EngineError('invalid_state', `Not possible: the ${def.target === 'org' ? 'organization' : def.target} is ${state}`);
+        if (!def.from.includes(state)) throw new EngineError('invalid_state', `Not possible: the ${def.target === 'org' ? 'organization' : def.target === 'room' ? 'case' : def.target} is ${state}`);
       }
 
       // 4. The change.
-      const change = await perform(tx, def.name, actor, payload, { lockedCase, lockedMembership, lockedClock, lockedCounter, lockedInvitation, lockedOrg });
+      const change = await perform(tx, def.name, actor, payload, { lockedCase, lockedMembership, lockedClock, lockedCounter, lockedInvitation, lockedOrg, lockedRoom });
 
       faults.hit('after_change_before_audit');
       await audit(tx, {
@@ -187,13 +203,14 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       });
       faults.hit('after_change_before_outbox');
       await tx.query(
-        `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id, buyer_only) VALUES ($1, $2, $3, $4, $5, now_demo(), $6, $7)`,
-        [def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload), change.supplierOrgId ?? null, def.buyerOnly === true]);
-      // The expiry sweep's own events: one audit and one outbox event each, with the system ("demo clock") as the actor.
+        `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id, buyer_only, room_id, private_org_id) VALUES ($1, $2, $3, $4, $5, now_demo(), $6, $7, $8, $9)`,
+        [def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload), change.supplierOrgId ?? null, def.buyerOnly === true, change.roomId ?? null, change.privateOrgId ?? null]);
+      // Further events of the same transaction: the expiry sweep's (actor: the system, "demo clock") and those the engine
+      // writes inside room.open (gap.acknowledged, quote.not_selected; actor: the buyer who opened the discussion).
       for (const x of change.extras ?? []) {
         await audit(tx, {
-          actor: SYSTEM, action: x.action, caseId: x.caseId, caseVersion: x.caseVersion, targetType: x.targetType, targetId: x.targetId,
-          result: 'ok', status: 200, reasonCode: 'system.demo_clock', reasonText: null, before: x.before, after: x.after,
+          actor: x.by === 'engine' ? req.actor : SYSTEM, action: x.action, caseId: x.caseId, caseVersion: x.caseVersion, targetType: x.targetType, targetId: x.targetId,
+          result: 'ok', status: 200, reasonCode: x.by === 'engine' ? 'engine.room_open' : 'system.demo_clock', reasonText: null, before: x.before, after: x.after,
         });
         await tx.query(
           `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id) VALUES ($1, $2, $3, $4, $5, now_demo(), $6)`,

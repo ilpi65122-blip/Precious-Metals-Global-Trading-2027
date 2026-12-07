@@ -22,9 +22,9 @@ describe('T7 the comparison of B r2 (complete) and C r1 (three blanks)', () => {
 
   it('a column has exactly the fields of the contract: no ranking, score or position field [contract 7.3 "There is no ranking field"]', () => {
     for (const c of cmp.columns) {
-      expect(Object.keys(c).sort()).toEqual(['blocked', 'canReturn', 'history', 'letter', 'openGaps', 'quoteId', 'revision', 'selectable', 'status', 'supplier', 'validLeft', 'knownTotal'].sort());
+      expect(Object.keys(c).sort()).toEqual(['blocked', 'canReturn', 'history', 'letter', 'openGaps', 'quoteId', 'revision', 'selectable', 'status', 'supplier', 'validLeft', 'knownTotal', 'canOpen', 'gaps'].sort()); // m4 adds canOpen and gaps (contract 8.4)
     }
-    expect(Object.keys(cmp).sort()).toEqual(['columns', 'reviewed']);
+    expect(Object.keys(cmp).sort()).toEqual(['columns', 'discussion', 'reviewed']); // m4 adds discussion
   });
 
   it('the complete quote (B r2) has an exact known total: goods 49750.20 + freight 120.00 = "49870.20", as a decimal string [contract 7.3 `knownTotal`; 6.1 decimals are strings]', () => {
