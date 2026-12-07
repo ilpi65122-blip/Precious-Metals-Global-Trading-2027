@@ -1,4 +1,4 @@
-# Set up and try the demo on Windows (m1 Spine + m2 Requests and quotes + m3 Compare and correct + m4 Discussion room)
+# Set up and try the demo on Windows (m1 Spine + m2 Requests and quotes + m3 Compare and correct + m4 Discussion room + m5 JARVIS (simulated))
 
 SYNTHETIC DEMO: every person, organization and case is fictional. Nothing is sent, no prices, no trades.
 All commands are for **PowerShell**. Lines starting with `#` are comments; do not type them.
@@ -8,13 +8,15 @@ All commands are for **PowerShell**. Lines starting with `#` are comments; do no
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git switch main
+git fetch
+git switch m5-jarvis-simulated
 git pull
 ```
 
-m1 to m4 are on `main`. If an older demo is still running, stop it first (Ctrl+C).
+m1 to m4 are on `main`. m5 is on the review branch `m5-jarvis-simulated` until I have your yes. If an older demo is
+still running, stop it first (Ctrl+C).
 
-m2, m3 and m4 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
+m2, m3, m4 and m5 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
 step 3, run this in `app`:
 
 ```powershell
@@ -48,6 +50,12 @@ npm run demo
 It creates the database if needed (`app\.pglite\`), applies the migrations, writes the seed, and starts the server.
 When it prints `Open http://localhost:3027`, open **http://localhost:3027** in your browser.
 Leave PowerShell open while you use the demo.
+
+`npm run demo` also starts **JARVIS (simulated)** as a second program (it prints `JARVIS (simulated) worker started`).
+JARVIS is rule-based: no AI model, no paid service, nothing sent anywhere. It talks to the demo only over
+`http://localhost:3027/jarvis-api` with a token made new at each start, and has no database access. To run the demo
+without it: `$env:PMGT_JARVIS = "off"; npm run demo`. To run it by hand in a second PowerShell, set the same
+`PMGT_JARVIS_TOKEN` in both windows (any made-up text), start the demo with `PMGT_JARVIS=off`, then `npm run jarvis`.
 
 ## 4. Walk through m2 (Task steps 1 to 10)
 
@@ -141,8 +149,32 @@ page says "Supplier organization not active" (a submit posted by hand is refused
 8. Close: in the room, under "Close the discussion", type a reason and click **Close discussion as Ardent Vale Bullion (A)** (before step
    7's revoke, Cara can close it the same way). The case is "Closed", the room read-only.
 
-Not built yet, and said so on the screens: JARVIS explanations and drafts (m5), editing a published request,
-notification previews, adding a further participant to a room. No message is sent to anyone: a room message is a row
+## 4d. Walk through m5 (Task steps 1 to 8)
+
+1. **Priya Ops**: **Reset the demo to the seed**, then **Load the sample story**. After a moment (reload), the control
+   tower shows `JARVIS: online · events behind 0 · drafts pending 0 · refused posts 0 · tasks written 5`.
+2. **Ana Buyer**: the desk shows "JARVIS queue: 1 for you (1 revision comparison)". Open `PMGT-2027-001`. The JARVIS
+   panel says `SYNTHETIC DEMO · SIMULATED JARVIS · rule-based · not advice`, shows "Revision comparison · B r1 → r2"
+   with its citation, and "To ask JARVIS for an explanation, mark the comparison as reviewed first".
+3. Click **Mark this comparison as reviewed as Ardent Vale Bullion (A)**, then **Ask JARVIS to explain S-1 as Ardent
+   Vale Bullion (A)**. Reload after a moment: six lines, each with its citations (same basis; C's goods total 99.90
+   lower; "C left freight, insurance and tax status blank: 3 gaps."; B's known total 49,870.20 and the 219.90
+   threshold; B's revision; C's validity). No ranking, no advice.
+4. Under it, the draft "from JARVIS 02, to Cara (C)": "Please state freight, insurance and tax status for RFQ-0001.
+   Your revision 1 is kept unchanged." Edit the text if you like, then **Approve and request correction as Ardent Vale
+   Bullion (A)**: the ribbon reads `Correction requested · Cara (C) · Submit revised quote`. (**Reject this draft**
+   instead leaves the case as it was.)
+5. **Cara Seller**: the desk shows a notification preview with the buyer's reason only (a preview on the screen; no
+   message is sent). Her case shows "JARVIS · your completeness check" for her own r1 (3 gaps): no explanation, no
+   draft, nothing about B. Submit a revised quote with freight, insurance and tax status filled in.
+6. **Ana**: "Revision comparison · C r1 → r2"; the S-1 explanation is marked "out of date". Review again and ask
+   again: "Both totals known. C r2 49,790.30 SYN is 79.90 lower than B r2 49,870.20 SYN. Both exclude tax."
+7. **Priya**: **Pause JARVIS**. Review, correction by the m3 button and the discussion still work by hand; an "Ask
+   JARVIS" waits ("JARVIS is paused by the operator"). **Resume JARVIS**: the waiting answer appears after a reload.
+8. **Ben Seller** sees only the completeness checks of his own revisions. Priya sees counts only, never a JARVIS text.
+
+Not built yet, and said so on the screens: editing a published request, notification previews other than the
+correction request, adding a further participant to a room, the other 14 JARVIS specialists (their roles stay open). No message is sent to anyone: a room message is a row
 in the demo database that the two participants see on the room page. Opening a discussion accepts nothing and orders
 nothing; there is no button, route or table for orders, payments, title, custody, signatures or fees.
 
