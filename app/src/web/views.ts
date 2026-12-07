@@ -107,7 +107,7 @@ export function publicPage(ctx: PageCtx): string {
   const roadmap: Array<[string, string, string]> = [
     ['m1', 'Spine', 'Identity, cases, engine, audit'], ['m2', 'Requests and quotes', 'Private quotes, revisions'],
     ['m3', 'Compare and correct', 'Gaps, corrections'], ['m4', 'Discussion room', 'One room per request'],
-    ['m5', 'JARVIS (simulated)', 'Explains and drafts, never decides'], ['m6', 'Release check', 'Full walk on both databases'],
+    ['m5', 'JARVIS (simulated)', 'Explains and drafts, never decides'], ['m6', 'Release check', 'One command checks everything, on both databases'],
   ];
   const words = ['Invited buyers', 'Private quotes', 'Gaps never zero', 'Every step audited', 'One discussion per request', 'No orders', 'No funds', 'Synthetic data only'];
   return page('Welcome', html`
@@ -215,7 +215,7 @@ export function publicPage(ctx: PageCtx): string {
 
     <section class="section" aria-labelledby="h-road"><div class="wrap">
       <p class="eyebrow">Build roadmap</p><h2 id="h-road">Where the demo stands.</h2>
-      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm5' ? 'now' : n < 'm5' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm5' ? 'Now · ' : n < 'm5' ? 'Built · ' : 'Not built yet · '}${d}</small></li>`)}</ol>
+      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm6' ? 'now' : 'done'} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm6' ? 'Now · ' : 'Built · '}${d}</small></li>`)}</ol>
     </div></section>
 
     <section class="section" id="contact" aria-labelledby="h-contact" style="padding-bottom:4rem"><div class="wrap">

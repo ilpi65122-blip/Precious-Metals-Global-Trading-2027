@@ -9,14 +9,14 @@ Every item of `BLUEPRINT.md` chapter 10 (launch review) is open and is not touch
 
 | Check | Cloud session (Linux, Node.js v22, PostgreSQL 16) | Geo's Windows PC |
 |---|---|---|
-| Repo hygiene: no `.env`, database, log or `node_modules` in Git; no key-like text; `.env.example` empty | passed (159 files) | not run yet |
+| Repo hygiene: no `.env`, database, log or `node_modules` in Git; no key-like text; `.env.example` empty | passed (every file in Git) | not run yet |
 | Type check | passed | not run yet |
 | All tests on PGlite | 1736 passed, 0 failed (52 files) | not run yet |
 | All tests on PostgreSQL 16 | 1736 passed, 0 failed (52 files) | not run yet (needs a test database) |
 | Migrations: 6 up, 6 down (no table left), 6 up again, seed | passed (PGlite); the PostgreSQL test run rebuilds the schema before every file | not run yet |
 | Live walk: the real demo program + the JARVIS worker as its own process | passed on PGlite and on PostgreSQL | not run yet |
 | Browser tests T21 (keyboard only, 1440 × 900 and 390 × 844) | 11 passed (headless Chromium, PGlite) | not run yet |
-| The five-step story clicked through in a browser from a fresh copy, both sizes | see section 6 (checker helper) | m5: the start was seen (7 Dec); a full walk was not reported |
+| The five-step story clicked through in a browser from a fresh copy, both sizes | passed on PGlite at both sizes and on PostgreSQL at 1440 × 900 (checker helper, section 6) | m5: the start was seen (7 Dec); a full walk was not reported |
 
 All of the first seven rows are one command: `npm run release-check` (guide section 6b). It writes
 `app/release-check-result.md` on the computer where it runs.
@@ -99,7 +99,11 @@ independently" is covered by pause, by `PMGT_JARVIS=off` and by T17.
 
 ## 6. The checker's round
 
-See `README.md` in this folder ("Checked").
+From a fresh copy, headless Chromium: `npm run release-check` passed with all seven steps (and with `--quick`), left
+no program behind and did not touch the demo database; the whole five-step story (guide sections 4, 4b, 4c, 4d) worked
+on PGlite at 1440 × 900 and 390 × 844 and on PostgreSQL at 1440 × 900; no privacy or boundary failure with any of the
+eight accounts; a hard stop of the demo stops the worker within 10 seconds. Its findings were in the records and guide
+wordings, all fixed: `README.md` in this folder ("Checked").
 
 ## 7. Open, and not decided by this check
 

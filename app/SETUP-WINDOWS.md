@@ -84,11 +84,11 @@ Everything of m1 still works (public page, sign-in, organization console, contro
    ribbon shows `gaps 0`. Sign in as **Cara** and open `http://localhost:3027/cases/PMGT-2027-001`: "Not found".
 9. **Priya Ops**: in the demo panel move the clock forward (24 hours, three times, to `D3 09:00`). As **Ben**, the page
    says "Quote deadline passed: no free revision." (If you skip step 8 and move only to `D2 13:00`, Ana sees Velmora's
-   quote as "Validity ended at D2 12:00".) The control tower shows case, status, responsible, deadline and gap count
+   quote as "Validity ended at D2 12:00".) The control tower shows case, status, responsible, deadline, "stalled" and gap count
    only: no prices or terms. Move one more day (`D4 09:00`): Ben's quote has expired and the case is "Expired".
 10. **Priya, demo panel**: click **Reset the demo to the seed**, then **Load the sample story**. It plays steps 2 to 5 as
     Ana, Ben and Cara and moves the clock to `D1 11:30`; sign in as any of them to see the result. The button works only
-    on a fresh demo; otherwise it says "Reset the demo first".
+    on a fresh demo; otherwise the button is greyed out, with "Reset the demo first" beside it.
 
 Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a reason; Ben's quote form is removed and his
 page says "Supplier organization not active" (a submit posted by hand is refused with the same words), and Ana sees that on his block. Reinstate it the same way.
@@ -152,7 +152,7 @@ page says "Supplier organization not active" (a submit posted by hand is refused
 
 1. **Priya Ops**: **Reset the demo to the seed**, then **Load the sample story**. After a moment (reload), the control
    tower shows `JARVIS: online · events behind 0 · drafts pending 0 · refused posts 0 · tasks written 5`.
-2. **Ana Buyer**: the desk shows "JARVIS queue: 1 for you (1 revision comparison)". Open `PMGT-2027-001`. The JARVIS
+2. **Ana Buyer**: the desk shows the card "JARVIS queue" with "1 for you (1 revision comparison) · JARVIS: online". Open `PMGT-2027-001`. The JARVIS
    panel says `SYNTHETIC DEMO · SIMULATED JARVIS · rule-based · not advice`, shows "Revision comparison · B r1 → r2"
    with its citation and a "Deadline watch" for the request (not counted in the queue line), and "To ask JARVIS for an explanation, mark the comparison as reviewed first".
 3. Click **Mark this comparison as reviewed as Ardent Vale Bullion (A)**, then **Ask JARVIS to explain S-1 as Ardent
@@ -162,7 +162,7 @@ page says "Supplier organization not active" (a submit posted by hand is refused
 4. Under it, the draft "from JARVIS 02, to Cara (C)": "Please state freight, insurance and tax status for RFQ-0001.
    Your revision 1 is kept unchanged." Edit the text if you like, then **Approve and request correction as Ardent Vale
    Bullion (A)**: the ribbon reads `Correction requested · Cara (C) · Submit revised quote`. (**Reject this draft**
-   instead leaves the case as it was.)
+   instead requests nothing: status, responsible person and gaps stay; only the version number goes up by one.)
 5. **Cara Seller**: the desk shows a notification preview with the buyer's reason only (a preview on the screen; no
    message is sent). Her case shows "JARVIS · your completeness check" for her own r1 (3 gaps): no explanation, no
    draft, nothing about B. Submit a revised quote with freight, insurance and tax status filled in.

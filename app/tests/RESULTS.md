@@ -3,6 +3,28 @@
 SYNTHETIC DEMO. Date of the m2 runs: **5 December 2026**. Where: the Claude cloud session (Linux, Node.js v22,
 PostgreSQL 16), not Geo's Windows PC.
 
+## m6 release check (review branch `m6-release-check`, not on `main`)
+
+Date: **7 December 2026**, the Claude cloud session (Linux, Node.js v22, PostgreSQL 16), not Geo's Windows PC.
+m6 adds no behaviour and no test file. `npm run release-check` ran all of this in one go, twice (main session, then
+the checker helper from a fresh copy), with the same result:
+
+| Step | Result |
+|---|---|
+| 1 Repo hygiene | passed |
+| 2 Type check | passed |
+| 3 All tests on PGlite | 1736 passed, 0 failed (52 files) |
+| 4 All tests on PostgreSQL 16 | 1736 passed, 0 failed (52 files) |
+| 5 Migrations 6 up, 6 down, 6 up again | passed |
+| 6 Live walk, demo program + worker process, on PGlite and on PostgreSQL | passed |
+| 7 Browser tests T21 | 11 passed, 0 failed |
+
+The live walk (step 6) is not a test file: it starts the real programs and drives them over HTTP (sample story,
+review, ask, cited answer, draft approval, privacy reads, pause and resume). Which test proves what:
+`milestones/m6-release-check/RELEASE-CHECK.md`, section 2.
+
+**Not run yet:** `npm run release-check` on Windows.
+
 ## m5 (on `main`)
 
 Date of the m5 runs: **7 December 2026**, the Claude cloud session (Linux, Node.js v22, PostgreSQL 16), not Geo's Windows PC.

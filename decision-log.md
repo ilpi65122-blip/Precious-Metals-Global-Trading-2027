@@ -26,6 +26,7 @@ and the choice it supersedes.
 | H-6 | Me | 2026-12-07 | m2 Requests and quotes and m3 Compare and correct approved: "go" (start the comparison step while I try step two), then "yes" after the m3 report. I did not say whether I tried them on my PC. | Jobs m2, m3 | The project chat, 7 Dec 08:52 and 09:48 (Amsterdam) | — |
 | H-7 | Me | 2026-12-07 | m4 Open discussion and room approved, and the next step started: "continue wokin" (start), then "yes go work" after the m4 report. I did not say whether I tried it on my PC. | Job m4; start of m5 | The project chat, 7 Dec 13:46 and 15:14 (Amsterdam) | — |
 | H-8 | Me | 2026-12-07 | m5 JARVIS (simulated) approved: "yesw", in answer to "the JARVIS step is finished and waiting for your yes". I had started the demo on my PC and asked "thats it?" on the empty start; I did not say whether I walked section 4d. Whether the yes also starts the release check (m6) is not said | Job m5 | The project chat, 7 Dec 21:46 and 21:50 (Amsterdam) | — |
+| H-9 | Me | 2026-12-07 | Start the release check (m6): "continue", in answer to "the release check is the only step left and starts when you say so; now, or after you try JARVIS?" | Start of m6 | The project chat, 7 Dec 21:56 (Amsterdam) | — |
 
 Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed by the user".
 
@@ -121,6 +122,9 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | A73 | Claude | 2026-12-07 | Notification previews are built only for a correction request (by hand or by draft): a row on the supplier's desk with the buyer's reason. Nothing is sent. The other previews of design review 4.4 are not built | m5 | Design review 4.4 |
 | A74 | Claude | 2026-12-07 | The worker's token is random at each `npm run demo` and kept in memory; only its hash is stored. `.env` holds one only when the worker is started by hand. "Online" means seen in the last 10 seconds. Pause needs no reason | m5 | m5 build |
 | A75 | Claude | 2026-12-07 | The tower shows "refused posts" instead of the sketch's "delivery failures" (nothing is delivered in the demo). The desk's queue line does not count the deadline note | m5 | Design review 3.4 control tower sketch |
+| A76 | Claude | 2026-12-07 | m6 was started on "continue" (H-9) with a draft job file by Claude. "Release" is read as: the local synthetic demo is complete as designed; not a launch, and no item of `BLUEPRINT.md` chapter 10 is touched | m6 | Design review part 5, row m6; the project chat, 7 Dec 21:56 (Amsterdam) |
+| A77 | Claude | 2026-12-07 | The release check is one command, `npm run release-check`, for Windows, macOS and Linux; it skips by name what a computer cannot run, uses a throw-away database folder (`PMGT_DATA_DIR`) for its live walk, and writes a result file that is not committed. m6 adds no screen, table or story step | m6 | m6 build |
+| A78 | Claude | 2026-12-07 | The JARVIS worker started by `npm run demo` stops by itself when it cannot reach that demo ten times in a row; a worker started by hand keeps trying | m6 | m5 checker finding (hard stop left the worker running) |
 
 ## 5 Open checks
 
@@ -137,4 +141,5 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | m1: on my Windows PC only the start ran (port 3001); `npm test`, PostgreSQL tests and Playwright T21 not run there | Me | Nothing (m1 approved); rerun when convenient | `app/tests/RESULTS.md` |
 | Port 3000 clashes with the Diesel demo on my PC; m1 started on 3001 | Me | Convenience only | My try on 5 Dec |
 | m4: approved (H-7) and on `main`, but not run on my Windows PC; notification previews and adding a participant not built; A60–A67 (Claude's m4 choices) not commented by me | Me | Nothing (approved); try when convenient | `milestones/m4-discussion-room/README.md` |
-| m5: approved (H-8) and on `main`; on my Windows PC only the start was seen; A68–A75 (Claude's m5 choices) not commented by me; m6 (release check) not started | Me | m6 waits for my word | `milestones/m5-jarvis-simulated/README.md` |
+| m5: approved (H-8) and on `main`; on my Windows PC only the start was seen; A68–A75 (Claude's m5 choices) not commented by me | Me | Nothing (approved) | `milestones/m5-jarvis-simulated/README.md` |
+| m6: release check built and passed in the cloud session, on the review branch `m6-release-check`, **not on `main`**; `npm run release-check` not run on my Windows PC; A76–A78 not commented by me | Me | Saving m6 to `main` | `milestones/m6-release-check/RELEASE-CHECK.md` |
