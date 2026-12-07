@@ -10,11 +10,14 @@ import { migrateUp } from './db/migrate.js';
 import { seed, isSeeded } from '../seed/seed.js';
 
 export const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+// Where the PGlite files and their lock live. PMGT_DATA_DIR is set only by `npm run release-check`, so that its live
+// walk uses a throw-away database and never touches the demo database in app/.pglite.
+const DATA_DIR = process.env.PMGT_DATA_DIR?.trim() || APP_DIR;
 
 export async function openConfiguredDb(): Promise<Db> {
   const url = process.env.DATABASE_URL?.trim();
   if (url) return openPostgres(url);
-  const dir = join(APP_DIR, '.pglite');
+  const dir = join(DATA_DIR, '.pglite');
   mkdirSync(dir, { recursive: true });
   takePgliteLock();
   const db = await openPglite(dir);
@@ -23,7 +26,7 @@ export async function openConfiguredDb(): Promise<Db> {
 }
 
 // Only one program may open app/.pglite at a time (two would damage it). A small lock file holds the owner's process id.
-const LOCK = join(APP_DIR, '.local', 'pglite.lock');
+const LOCK = join(DATA_DIR, '.local', 'pglite.lock');
 
 function takePgliteLock() {
   mkdirSync(dirname(LOCK), { recursive: true });

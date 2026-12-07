@@ -36,7 +36,7 @@ if (process.env.PMGT_JARVIS === 'off') {
   console.log('  JARVIS worker: not started (PMGT_JARVIS=off). Every step still works by hand. Start it alone with: npm run jarvis');
 } else {
   worker = spawn(process.execPath, ['--import', 'tsx', join(dirname(fileURLToPath(import.meta.url)), 'jarvis', 'worker.ts')], {
-    stdio: 'inherit', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PMGT_JARVIS_RUN: '1', PMGT_URL: `http://localhost:${port}`, PMGT_JARVIS_TOKEN: jarvisToken },
+    stdio: 'inherit', env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, PMGT_JARVIS_RUN: '1', PMGT_JARVIS_CHILD: '1', PMGT_URL: `http://localhost:${port}`, PMGT_JARVIS_TOKEN: jarvisToken },
   });
   worker.on('exit', (code) => { if (code) console.log(`  JARVIS worker stopped (code ${code}). The demo goes on without it.`); worker = null; });
 }

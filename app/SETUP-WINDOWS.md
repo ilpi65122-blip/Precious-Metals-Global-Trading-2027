@@ -8,11 +8,12 @@ All commands are for **PowerShell**. Lines starting with `#` are comments; do no
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git switch main
+git fetch
+git switch m6-release-check
 git pull
 ```
 
-m1 to m5 are on `main`. If an older demo is still running, stop it first (Ctrl+C).
+m1 to m5 are on `main`. m6, the release check, is on the review branch `m6-release-check` until I have your yes. If an older demo is still running, stop it first (Ctrl+C).
 
 m2, m3, m4 and m5 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
 step 3, run this in `app`:
@@ -214,6 +215,29 @@ npm run test:a11y
 
 To run the demo itself on PostgreSQL instead of PGlite: copy `.env.example` to `.env` and set `DATABASE_URL` to a
 database for the demo (for example `pmgt_demo`), then `npm run demo`.
+
+## 6b. The release check in one command (m6)
+
+Stop nothing and change nothing: this runs beside a running demo and never touches your demo database (its live walk
+uses a throw-away folder). It takes about 5 minutes and sends nothing anywhere.
+
+```powershell
+npm run release-check
+```
+
+It runs seven steps and prints "passed", "FAILED" or "skipped" for each: repo hygiene (no secrets or database files
+in Git), type check, all tests on PGlite, all tests on PostgreSQL, migrations down and up again, a live walk (the real
+demo program with JARVIS as its own program: sample story, review, ask, cited answer, draft, approval, privacy checks,
+pause and resume), and the browser tests T21. The result is also written to `app\release-check-result.md` (not
+committed): paste it into the chat, or just tell me the last line.
+
+- The PostgreSQL step is skipped unless you name a test database that may be **wiped** (never your demo database):
+  `$env:PMGT_TEST_DATABASE_URL = "postgres://postgres:YOUR_LOCAL_PASSWORD@localhost:5432/pmgt_test"` before the command.
+- The browser step uses Edge or Chrome if it finds one (no window opens); otherwise it is skipped and says how to add
+  a browser.
+- A faster pass without the long steps: `npm run release-check -- --quick`. One step only: `npm run release-check -- --only=6`.
+
+Then walk the story yourself once, sections 4 to 4d, or the short way in 4d (Priya: **Load the sample story**).
 
 ## 7. Stop
 

@@ -42,10 +42,14 @@ if (process.env.PMGT_JARVIS_RUN === '1') {
   const token = process.env.PMGT_JARVIS_TOKEN || '';
   if (!token) { console.error('JARVIS worker: PMGT_JARVIS_TOKEN is not set.'); process.exit(1); }
   const client = httpClient(base, token);
-  let warned = false;
+  // Started by `npm run demo` (PMGT_JARVIS_CHILD=1): if the demo cannot be reached ten times in a row it is gone (for
+  // example its window was closed), so this program stops too. Started by hand, it keeps trying.
+  const child = process.env.PMGT_JARVIS_CHILD === '1';
+  let warned = false; let misses = 0;
   const tick = async () => {
-    try { await runOnce(client); warned = false; } catch (e: any) {
+    try { await runOnce(client); warned = false; misses = 0; } catch (e: any) {
       if (!warned) { console.error(`  JARVIS worker: cannot reach the app (${e?.message ?? e}). Trying again every second.`); warned = true; }
+      if (child && ++misses >= 10) { console.error('  JARVIS worker: the demo is gone. Stopping.'); process.exit(0); }
     }
   };
   console.log(`  JARVIS worker (simulated, rule-based): a separate program, reading ${base}/jarvis-api with a token. No database access.`);

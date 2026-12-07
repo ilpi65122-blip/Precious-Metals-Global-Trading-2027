@@ -19,3 +19,6 @@ pgdata/
 
 # Drafts and scratch files
 *.tmp
+
+# Written by npm run release-check on each computer
+release-check-result.md
