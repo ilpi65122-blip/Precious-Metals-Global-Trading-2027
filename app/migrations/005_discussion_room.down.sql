@@ -15,6 +15,7 @@ CREATE OR REPLACE VIEW case_metadata AS
   LEFT JOIN users u ON u.id = c.responsible_user_id
   LEFT JOIN case_assignments a ON a.case_id = c.id AND a.user_id = c.responsible_user_id
   LEFT JOIN organizations o ON o.id = a.org_id;
+DROP FUNCTION room_participant_state(uuid, uuid);
 DROP FUNCTION room_responsible(text);
 DROP POLICY outbox_read ON outbox_events;
 CREATE POLICY outbox_read ON outbox_events FOR SELECT TO pmgt_app

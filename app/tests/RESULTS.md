@@ -1,9 +1,51 @@
-# Test results (m1 Spine + m2 Requests and quotes + m3 Compare and correct)
+# Test results (m1 Spine + m2 Requests and quotes + m3 Compare and correct + m4 Discussion room)
 
 SYNTHETIC DEMO. Date of the m2 runs: **5 December 2026**. Where: the Claude cloud session (Linux, Node.js v22,
 PostgreSQL 16), not Geo's Windows PC.
 
-## m3 (branch `m3-compare-correct`, on top of m2)
+## m4 (review branch `m4-discussion-room`, on top of `main`)
+
+Date of the m4 runs: **7 December 2026**, the Claude cloud session (Linux, Node.js v22, PostgreSQL 16), not Geo's Windows PC.
+
+| File | Test (design review part 5; job file m4 "Output") | Tests | PGlite (`npm test`) | PostgreSQL 16 (`npm run test:pg`) |
+|---|---|---|---|---|
+| `acceptance/m4-t4-duplicate-room.test.ts` | **T4** one room per request: second open, double click, two at once, direct insert refused | 10 | 10 passed | 10 passed |
+| `acceptance/m4-t19-acknowledge.test.ts` | **T19** every open gap acknowledged and carried into the agenda (D-2) | 16 | 16 passed | 16 passed |
+| `acceptance/m4-gates.test.ts` | **T2 / T18 / T24** (`room.open` parts): each gate with its text (eligibility, window, validity, current, fresh review) | 17 | 17 passed | 17 passed |
+| `acceptance/m4-room-open-effects.test.ts` | What opening writes: room, two participants, quote and request states, ribbons, events | 22 | 22 passed | 22 passed |
+| `acceptance/m4-t12-private-room.test.ts` | **T12** room, thread, agenda and private notes hidden from everyone but the two participants; notes per organization | 24 | 24 passed | 24 passed |
+| `acceptance/m4-t3-room-revocation.test.ts` | **T3** (room part) participant revoked, membership revoked, invitation revoked before opening | 26 | 26 passed | 26 passed |
+| `acceptance/m4-t1-not-selected.test.ts` | **T1** (m4 rows) the supplier not selected learns neither who nor at what price | 12 | 12 passed | 12 passed |
+| `acceptance/m4-t11-no-trade-path.test.ts` | **T11** no button, route, form or table for orders, payments, acceptance, signatures, custody, title or fees | 25 | 25 passed | 25 passed |
+| `acceptance/m4-t13-transitions.test.ts` | **T13** (m4 rows) allowed + denied per persona for the seven new actions; buttons match `can{}` | 81 | 81 passed | 81 passed |
+| `acceptance/m4-t14-atomicity.test.ts` | **T14** (m4 rows) injected failure in open, message, close | 7 | 7 passed | 7 passed |
+| `acceptance/m4-extra-checks.test.ts` | Versions, one-time form keys, one audit + one outbox per success, limits, pages and form routes | 46 | 46 passed | 46 passed |
+| `engine/m4-smoke.test.ts` | Open, discuss, close through the engine (main session) | 1 | 1 passed | 1 passed |
+| m1 to m3 files (below), rerun | everything below | 949 | 949 passed | 949 passed |
+| `a11y/t21-m4-room.spec.ts` + the three earlier T21 files | **T21** keyboard only; m4: confirmation page and room at 1440 × 900 and 390 × 844 | 9 | 9 passed (PGlite) | not run on PostgreSQL |
+| **Total** | | **1245** | **1245 passed, 0 failed, 0 not run** | **1236 passed, 0 failed, 9 not run (T21)** |
+
+The m4 acceptance tests were written by the test-writer helper from `app/docs/api-contract.md` section 8 and the design
+review, not from the code. Its run found one real fault, fixed and rerun: a quote whose invitation had been revoked
+before the discussion opened was marked "not selected" (it must stay as it was). One more test was added after the
+checker's round (a participant whose own organization ended their membership is shown as "access ended").
+
+Two faults were in the tests, not the app, and are fixed in the tests: (1) on PostgreSQL one test built a second test
+app in the middle of a block and so rebuilt the one test database under 22 other tests (it now has its own block);
+(2) the T11 check for the word "fee" in addresses sometimes matched a random id such as "…cea93fee13d7" (ids are now
+taken out before the check).
+
+m3 test changed because m4 changes what it tested: `m3-t7-gap.test.ts` expects the two new column fields `canOpen` and
+`gaps` and the new `discussion` field of the comparison.
+
+Not tested, and why: the fallback participant (if the person who submitted the selected revision is no longer active,
+another active quoting person of that supplier) cannot be reached with the demo cast, which has one quoting person per
+supplier; only "The supplier has no active person on this case" is tested. The T11 table check allows the existing
+column `users.sort_order` (the word "order" there is the sort order of the sign-in list).
+
+**Not run yet:** anything of m4 on Windows.
+
+## m3 (on `main`)
 
 Date of the m3 runs: **7 December 2026**, same place (cloud session, Linux, Node.js v22, PostgreSQL 16).
 

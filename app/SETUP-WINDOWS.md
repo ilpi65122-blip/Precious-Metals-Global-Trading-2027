@@ -85,8 +85,8 @@ Everything of m1 still works (public page, sign-in, organization console, contro
     Ana, Ben and Cara and moves the clock to `D1 11:30`; sign in as any of them to see the result. The button works only
     on a fresh demo; otherwise it says "Reset the demo first".
 
-Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a reason; Ben's submit is then refused with
-"Supplier organization not active", and Ana sees that on his block. Reinstate it the same way.
+Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a reason; Ben's quote form is removed and his
+page says "Supplier organization not active" (a submit posted by hand is refused with the same words), and Ana sees that on his block. Reinstate it the same way.
 
 ## 4b. Walk through m3 (Task steps 1 to 8)
 
@@ -123,8 +123,9 @@ Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a rea
    comparison as reviewed as Ardent Vale Bullion (A)**: each column now has a link **Open discussion with …**.
 2. Click **Open discussion with Velmora Metals (C)**. The page "Open discussion with Velmora Metals (C)?" shows
    "Snapshot S-1 · checked just now: current, valid, 3 gaps to acknowledge", what opening does and does not do (it does
-   not accept the quote, sign, order or move funds), and one tick box per gap. Tick only two and submit: "Acknowledge 1
-   open gap to continue", nothing opens.
+   not accept the quote, sign, order or move funds), and one tick box per gap. Tick only two and submit: the browser asks
+   for the missing tick and nothing opens (a form posted without it is refused with "Acknowledge 1 open gap to
+   continue").
 3. Tick all three and click **Open discussion as Ardent Vale Bullion (A)**. The room opens. Ribbon:
    `PMGT-2027-001 · Discussion open · Ana (A) and Cara (C) · Discuss; close with a reason · — · v7 · gaps 0`.
    The agenda holds "Freight not stated in r1 (acknowledged gap)", and the same for Insurance and Tax status.

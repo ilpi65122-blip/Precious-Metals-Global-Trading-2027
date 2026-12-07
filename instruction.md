@@ -22,7 +22,8 @@ At the end, on my Windows PC, I can do this (after loading the sample story):
    **Open discussion with Velmora Metals (C) …**.
 2. Click it: the confirmation page "Open discussion with Velmora Metals (C)?" shows "Snapshot S-1 · checked just now:
    current, valid, 3 gaps to acknowledge", what opening does and does not do, and a tick box per gap. Without all three
-   ticks nothing opens ("Acknowledge 1 open gap to continue").
+   ticks nothing opens (the browser asks for the missing tick; a form posted without it: "Acknowledge 1 open gap to
+   continue").
 3. Tick all three and click **Open discussion as Ardent Vale Bullion (A)**: the room opens. Ribbon:
    `PMGT-2027-001 · Discussion open · Ana (A) and Cara (C) · Discuss; close with a reason · — · v7 · gaps 0`.
    The three gaps are agenda items ("Freight not stated in r1 (acknowledged gap)" …).

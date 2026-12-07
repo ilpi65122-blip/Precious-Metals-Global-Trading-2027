@@ -441,6 +441,9 @@ Results: `room.open` → `{ caseId, status: "Discussion open", roomId, quoteId, 
 
 Checks of `room.open`, in this order, after the engine's own (404 case not visible, idempotency, stale version 409,
 permission 403, state 409):
+(So when anything on the case changed after the page was loaded, the form answers the engine's "This changed since you
+loaded it. Reload and try again." first; the reason, such as "A quote changed since you reviewed it", is then on the
+comparison and on the reloaded confirmation page.)
 1. a room exists → 409 `Another quote is already selected`;
 2. 422: `revisionId` missing; `snapshotId` missing ("snapshotId is required: mark the comparison as reviewed first");
    `acknowledgedGaps` given but not a list of ids (it may be left out for a quote without gaps);
@@ -476,7 +479,7 @@ A supplier whose quote was withdrawn or expired before the room opened keeps tha
 closedAt, closedBy, closeReason, snapshot, selected, participants, agenda, messages, notes }`.
 `snapshot` is the label ("S-1") for the buyer and **null for the supplier** (a snapshot holds other quotes).
 `selected`: `{ revisionId, revisionNo, currency, priceBasis, unitPrice, goodsTotal, freight, insurance, taxStatus, knownTotal, validUntil }`
-(decimal strings; a blank is null, never zero). `participants`: `[{ userId, name: "Ana (A)", status, you, canBeRevoked }]`.
+(decimal strings; a blank is null, never zero). `participants`: `[{ userId, name: "Ana (A)", status, you, canBeRevoked }]`; `status` is `active`, `revoked` (by the buyer, in the room) or `access_ended` (their own organization ended their membership: they already get 404, are not counted in "responsible", and cannot be revoked again).
 `agenda`: `[{ id, seq, body, source: "gap"|"participant", status, addedBy, resolvedBy }]`; a carried gap reads
 "Freight not stated in r1 (acknowledged gap)" (also "Insurance …", "Tax status …"), in that order.
 `messages`: `[{ id, seq, author: "Ana (A)", mine, body, at }]`. `notes`: the reader's **own organization's** notes only.

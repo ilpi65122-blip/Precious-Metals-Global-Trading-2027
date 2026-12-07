@@ -59,8 +59,8 @@ export function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E161C">
-<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m4a"><link rel="stylesheet" href="/static/vault.css?v=m3a">
-<script src="/static/light.js?v=m4a" defer></script></head>
+<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m4c"><link rel="stylesheet" href="/static/vault.css?v=m3a">
+<script src="/static/light.js?v=m4c" defer></script></head>
 <body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${VAULT}${top}
 <main id="main" tabindex="-1" class="${opts.publicPage ? '' : 'work'}">${body}</main>
 <footer><div class="wrap"><span>Synthetic demo with fictional people, organizations and cases. No real data, prices, trades or messages.${opts.publicPage ? '' : ' Local only.'}</span>
@@ -215,7 +215,7 @@ export function publicPage(ctx: PageCtx): string {
 
     <section class="section" aria-labelledby="h-road"><div class="wrap">
       <p class="eyebrow">Build roadmap</p><h2 id="h-road">Where the demo stands.</h2>
-      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm4' ? 'now' : n < 'm4' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm4' ? 'Now · ' : n < 'm4' ? 'Built · ' : ''}${d}</small></li>`)}</ol>
+      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm4' ? 'now' : n < 'm4' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm4' ? 'Now · ' : n < 'm4' ? 'Built · ' : 'Not built yet · '}${d}</small></li>`)}</ol>
     </div></section>
 
     <section class="section" id="contact" aria-labelledby="h-contact" style="padding-bottom:4rem"><div class="wrap">

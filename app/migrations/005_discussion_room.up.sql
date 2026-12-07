@@ -196,9 +196,21 @@ SET search_path = public AS $$
   SELECT string_agg(u.short_name || ' (' || o.letter || ')', ' and ' ORDER BY (p.org_id = r.buyer_org_id) DESC, u.short_name)
     FROM rooms r JOIN room_participants p ON p.room_id = r.id AND p.status = 'active'
     JOIN users u ON u.id = p.user_id JOIN organizations o ON o.id = p.org_id
+    JOIN memberships m ON m.user_id = p.user_id AND m.org_id = p.org_id AND m.status = 'active'
    WHERE r.case_id = p_case_id
 $$;
 GRANT EXECUTE ON FUNCTION room_responsible(text) TO pmgt_app, pmgt_operator;
+
+-- What a participant of the same room may know about another participant: 'active', 'revoked' (by the buyer, in the
+-- room) or 'access_ended' (their own organization ended their membership). NULL for anyone outside the room.
+CREATE FUNCTION room_participant_state(p_room_id uuid, p_user_id uuid) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public AS $$
+  SELECT CASE WHEN p.status = 'revoked' THEN 'revoked'
+              WHEN EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = p.user_id AND m.org_id = p.org_id AND m.status = 'active') THEN 'active'
+              ELSE 'access_ended' END
+    FROM room_participants p WHERE p.room_id = p_room_id AND p.user_id = p_user_id AND app_in_room(p_room_id)
+$$;
+GRANT EXECUTE ON FUNCTION room_participant_state(uuid, uuid) TO pmgt_app;
 
 CREATE OR REPLACE VIEW case_metadata AS
   SELECT c.id AS case_id, c.status,

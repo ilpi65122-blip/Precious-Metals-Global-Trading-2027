@@ -45,7 +45,7 @@ export async function roomView(db: Db, actor: Actor, caseId: string): Promise<Ro
     const snap = (await tx.query('SELECT seq FROM comparison_snapshots WHERE id = $1', [r.snapshot_id]))[0];
     const who = `u.short_name || ' (' || o.letter || ')'`;
     const participants = (await tx.query(
-      `SELECT p.user_id, ${who} AS name, p.status FROM room_participants p JOIN users u ON u.id = p.user_id JOIN organizations o ON o.id = p.org_id
+      `SELECT p.user_id, ${who} AS name, room_participant_state(p.room_id, p.user_id) AS status FROM room_participants p JOIN users u ON u.id = p.user_id JOIN organizations o ON o.id = p.org_id
         WHERE p.room_id = $1 ORDER BY (p.org_id = $2) DESC, u.short_name`, [r.id, r.buyer_org_id]))
       .map((p: any) => ({ userId: p.user_id as string, name: p.name as string, status: p.status as string, you: p.user_id === actor.userId,
         canBeRevoked: p.status === 'active' && p.user_id !== actor.userId }));

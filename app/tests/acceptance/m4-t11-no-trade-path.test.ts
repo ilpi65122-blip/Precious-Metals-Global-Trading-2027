@@ -48,7 +48,9 @@ function expectNoTradeControl(html: string, where: string) {
   const { labels, addresses } = controls(html);
   expect(labels.length + addresses.length, `${where}: no control found at all`).toBeGreaterThan(0);
   expect(labels.filter((l) => LABEL.test(l)), `${where}: labels`).toEqual([]);
-  expect(addresses.filter((a) => ADDRESS.test(a)), `${where}: addresses`).toEqual([]);
+  // Random ids are taken out first: a uuid such as "…cea93fee13d7" would look like the word "fee".
+  const noIds = (a: string) => a.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id');
+  expect(addresses.filter((a) => ADDRESS.test(noIds(a))), `${where}: addresses`).toEqual([]);
 }
 
 describe('T11 with the discussion open (Ana and Cara in the room)', () => {

@@ -160,7 +160,7 @@ function publishedRequest(ctx: PageCtx, c: CaseView, can: CaseCan, req: BuyerReq
   const invited = new Set(req.invitations.map((i) => i.supplierOrgId));
   const more = req.suppliers.filter((s) => s.status === 'approved' && !invited.has(s.id));
   return html`<div class="grid cols-2 request-read">
-    <section class="card" aria-labelledby="h-request"><h2 id="h-request">Request ${r.number} <span class="chip ${r.status === 'open' ? 'built' : 'never'}">${r.status}</span></h2>
+    <section class="card" aria-labelledby="h-request"><h2 id="h-request">Request ${r.number} <span class="chip ${r.status === 'open' ? 'built' : 'never'}">${r.status === 'closed_selected' ? 'closed · one quote selected for discussion' : r.status}</span></h2>
       <p class="note">Published ${r.publishedAt}. Read-only: a published request cannot be edited in this build (replacing it, "supersede", is not built yet).</p>
       ${lotFacts(r)}</section>
     <section class="card" aria-labelledby="h-inv"><h2 id="h-inv">Invitations</h2>

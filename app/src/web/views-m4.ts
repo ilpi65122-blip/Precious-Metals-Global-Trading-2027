@@ -59,7 +59,7 @@ export function roomPage(ctx: PageCtx, c: CaseView, room: RoomView, can: RoomCan
   return page(`Room · ${c.id}`, html`
     <div class="ingot-stage"><section class="ingot" aria-labelledby="room-title"><p class="over">Room ${c.id} · ${room.rfqNumber}</p>
       <h1 id="room-title">${me} <span aria-hidden="true">↔</span><span class="sr-only"> and </span> ${other}</h1>
-      <p class="stamp" data-testid="room-stamp">${open ? 'Discussion open · next: agree terms outside the platform' : `Discussion closed ${room.closedAt} by ${room.closedBy}`} · v${room.version}</p></section></div>
+      <p class="stamp" data-testid="room-stamp">${open ? 'Discussion open · next: agree terms outside the platform' : `Discussion closed ${room.closedAt} by ${room.closedBy}`}${room.side === 'buyer' ? ` · v${room.version}` : ''}</p></section></div>
     ${ribbon(c, ctx)}
     ${message ? html`<div class="alert" role="alert">${message}</div>` : ''}${info ? html`<div class="info" role="status">${info}</div>` : ''}
     <p class="note boundary" data-testid="room-boundary">A private discussion between two organizations. Nothing here accepts a quote, signs, orders, pays or transfers anything: no such button exists in this demo. Not intended to form a contract (legal effect open, pending review). No message leaves this demo.</p>
@@ -85,7 +85,7 @@ export function roomPage(ctx: PageCtx, c: CaseView, room: RoomView, can: RoomCan
             <dt>Valid until</dt><dd>${s.validUntil}</dd></dl></section>
         <section class="card" aria-labelledby="h-people"><h2 id="h-people">Participants</h2>
           <p class="note">People, not organizations: nobody else in either organization can open this room.</p>
-          <ul class="people">${room.participants.map((p) => html`<li><span>${p.name}${p.you ? ' (you)' : ''} ${p.status === 'revoked' ? html`<span class="chip never">revoked</span>` : ''}</span>
+          <ul class="people">${room.participants.map((p) => html`<li><span>${p.name}${p.you ? ' (you)' : ''} ${p.status === 'revoked' ? html`<span class="chip never">revoked</span>` : p.status === 'access_ended' ? html`<span class="chip never">access ended by their organization</span>` : ''}</span>
             ${can.revokeParticipant && p.canBeRevoked ? html`<form method="post" action="/cases/${c.id}/room/participants/${p.userId}/revoke" class="inline-form">
               <div><label for="rp-${p.userId}">Reason for revoking ${p.name}</label><input id="rp-${p.userId}" type="text" name="reason" required maxlength="500"></div>
               <button type="submit" class="danger">Revoke participant</button></form>` : ''}</li>`)}</ul></section>

@@ -180,6 +180,15 @@ describe('T3 (b) and (d): the room with Quillstone Refining (B) selected, Ana an
     expect((await t.sqlAdmin('select status from rooms'))[0].status).toBe('open');
   });
 
+  it('(b) afterwards Ana\'s room lists Ben as "access_ended", not revocable again, and the ribbon names Ana alone [checker finding, first check; contract 8.3 `participants`]', async () => {
+    const room = (await readRoom(s.ana)).room;
+    expect(room.participants.find((p: any) => p.name === 'Ben (B)')).toMatchObject({ status: 'access_ended', canBeRevoked: false });
+    const page = (await s.ana.get(ROOM_URL)).body;
+    expect(text(page)).toContain('access ended by their organization');
+    expect(page).not.toContain('/revoke"');
+    expect((await s.ana.get(`/api/cases/${CASE_1}`)).json().case.responsible).toBe('Ana (A)');
+  });
+
   it('(b) SQL as Ben after the revocation: 0 rows in all five room tables [T3 (b); `app_in_room` "case still visible"]', async () => {
     for (const table of ROOM_TABLES) expect((await t.sqlAs('ben', `select count(*)::int as n from ${table}`))[0].n, table).toBe(0);
   });
