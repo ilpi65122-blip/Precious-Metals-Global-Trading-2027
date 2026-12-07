@@ -1,4 +1,4 @@
-# Set up and try the demo on Windows (m1 Spine + m2 Requests and quotes + m3 Compare and correct)
+# Set up and try the demo on Windows (m1 Spine + m2 Requests and quotes + m3 Compare and correct + m4 Discussion room)
 
 SYNTHETIC DEMO: every person, organization and case is fictional. Nothing is sent, no prices, no trades.
 All commands are for **PowerShell**. Lines starting with `#` are comments; do not type them.
@@ -8,13 +8,15 @@ All commands are for **PowerShell**. Lines starting with `#` are comments; do no
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git switch main
+git fetch
+git switch m4-discussion-room
 git pull
 ```
 
-m1, m2 and m3 are on `main`. If an older demo is still running, stop it first (Ctrl+C).
+m1, m2 and m3 are on `main`. m4 (the discussion room) is on the review branch `m4-discussion-room` until my yes; to
+go back to the approved version: `git switch main`. If an older demo is still running, stop it first (Ctrl+C).
 
-m2 and m3 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
+m2, m3 and m4 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
 step 3, run this in `app`:
 
 ```powershell
@@ -114,9 +116,36 @@ Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a rea
    A supplier who posts one of Ana's two actions by hand gets "You do not have permission for this action" and nothing
    changes.
 
-Not built yet, and said so on the screens: opening a discussion on a quote and the room (m4), JARVIS explanations and
-drafts (m5), editing a published request, notification previews. No message is sent to anyone: a correction request
-is a row in the demo database that the supplier sees on their own page.
+## 4c. Walk through m4 (Task steps 1 to 8)
+
+1. **Priya Ops**: **Reset the demo to the seed**, then **Load the sample story**. **Ana Buyer**: open `PMGT-2027-001`.
+   Under each column: "To open a discussion with … mark this comparison as reviewed first." Click **Mark this
+   comparison as reviewed as Ardent Vale Bullion (A)**: each column now has a link **Open discussion with …**.
+2. Click **Open discussion with Velmora Metals (C)**. The page "Open discussion with Velmora Metals (C)?" shows
+   "Snapshot S-1 · checked just now: current, valid, 3 gaps to acknowledge", what opening does and does not do (it does
+   not accept the quote, sign, order or move funds), and one tick box per gap. Tick only two and submit: "Acknowledge 1
+   open gap to continue", nothing opens.
+3. Tick all three and click **Open discussion as Ardent Vale Bullion (A)**. The room opens. Ribbon:
+   `PMGT-2027-001 · Discussion open · Ana (A) and Cara (C) · Discuss; close with a reason · — · v7 · gaps 0`.
+   The agenda holds "Freight not stated in r1 (acknowledged gap)", and the same for Insurance and Tax status.
+4. In the room as **Ana**: type a message and click **Message as Ardent Vale Bullion (A)**; add an agenda item (**Add to the agenda as
+   Ardent Vale Bullion (A)**); save a private note (**Save note for Ardent Vale Bullion (A)**).
+5. **Cara Seller**: the case reads `Discussion open · Ana (buyer) and Cara (you)`. Click **Go to the room**: the same
+   thread and agenda, without Ana's private note and without any snapshot. Answer with a message, click **Mark
+   resolved** on an agenda item, save your own note.
+6. **Ben Seller**: `PMGT-2027-001 · Not selected · — · none` and "Closed by the buyer · Not selected. You are not told
+   who was selected, or at what price." `http://localhost:3027/cases/PMGT-2027-001/room` answers "Not found", also for
+   Bo, Bea, Dev and Priya. Priya's tower shows "Discussion open" and "Ana (A) and Cara (C)" only.
+7. **Ana**: the case page says the comparison is read-only and offers no second discussion (a second one posted by
+   hand answers "Another quote is already selected"). In the room, under Participants, type a reason and click
+   **Revoke participant** for Cara: Cara's next read or post of the room answers "Not found".
+8. Close: in the room, under "Close the discussion", type a reason and click **Close discussion as Ardent Vale Bullion (A)** (before step
+   7's revoke, Cara can close it the same way). The case is "Closed", the room read-only.
+
+Not built yet, and said so on the screens: JARVIS explanations and drafts (m5), editing a published request,
+notification previews, adding a further participant to a room. No message is sent to anyone: a room message is a row
+in the demo database that the two participants see on the room page. Opening a discussion accepts nothing and orders
+nothing; there is no button, route or table for orders, payments, title, custody, signatures or fees.
 
 ## 5. Reset from PowerShell
 
