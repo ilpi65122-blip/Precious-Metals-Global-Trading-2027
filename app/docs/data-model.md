@@ -107,7 +107,7 @@ invited. The operator role has no grant on either.
 | `room_messages` | `id`, `room_id`, `seq`, `author_user_id`, `author_org_id`, `body` 1–2000, `posted_at` | append-only |
 | `room_notes` | `id`, `room_id`, `org_id`, `author_user_id`, `body` 1–2000, `created_at` | append-only; private to `org_id` |
 
-A trigger on the last three refuses a write unless the room is open and the writer is an active participant.
+All five tables also carry `case_id NOT NULL`. A trigger on the last three refuses a write unless the room is open and the writer is an active participant.
 `outbox_events` gains `room_id` (only active participants read the event) and `private_org_id` (only that organization).
 Row-level security: function `app_in_room(room_id)` (this person, in this organization, active participant, case still
 visible); `room_notes` also `org_id = app.org_id`. The operator role has no grant on any m4 table; the views

@@ -93,7 +93,8 @@ export async function openRoom(tx: Tx, c: any, actor: Actor, payload: Record<str
   }
   await tx.query(`UPDATE quotes SET status = 'selected' WHERE id = $1`, [q.id]);
   const others = await tx.query(
-    `UPDATE quotes SET status = 'not_selected', ended_at = now_demo() WHERE rfq_id = $1 AND id <> $2 AND status = ANY($3) RETURNING id, supplier_org_id`, [rfq.id, q.id, LIVE]);
+    `UPDATE quotes SET status = 'not_selected', ended_at = now_demo() WHERE rfq_id = $1 AND id <> $2 AND status = ANY($3)
+        AND invitation_id IN (SELECT id FROM invitations WHERE rfq_id = $1 AND status <> 'revoked') RETURNING id, supplier_org_id`, [rfq.id, q.id, LIVE]);
   for (const o of others) {
     // No winner and no price: the event says only that this supplier's quote was not selected.
     extras.push({ action: 'quote.not_select', caseId: c.id, caseVersion: version, targetType: 'quote', targetId: o.id, before: null,

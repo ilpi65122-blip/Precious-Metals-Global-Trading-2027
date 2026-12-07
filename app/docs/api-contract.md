@@ -427,7 +427,10 @@ table for orders, payments, title, custody, signatures or fees exists (G-Boundar
 | `room.participant.revoke` | room | buyer participant (`rfq.manage`) | `Discussion open` | participant `active` → `revoked` (final). Not oneself (422 "You cannot revoke yourself"); already revoked → 409; unknown → 404 | `{ userId, reason }` reason 1–500 | none | `participant.revoked` |
 | `room.close` | room | active participant (either side) | `Discussion open` | room → `closed` with the reason; case → `Closed`, responsible none, next action none | `{ reason }` 1–500, required | none | `room.closed` |
 
-Every room action raises the case version by one and has one audit event and one outbox event. Room events carry
+Every room action raises the case version by one and has one audit event and one outbox event. `room.open` has one
+`room.open` audit event and, beside it, one audit event per extra outbox event (`gap.acknowledge`, `quote.not_select`;
+actor: the buyer; reason code `engine.room_open`). "Live" is as in 7.1: a quote whose invitation was revoked is not
+live, keeps its status and gets no `quote.not_selected`. Room events carry
 `room_id`: only active participants read them. Message, agenda and note **texts never appear** in an audit event or an
 outbox payload (only a sequence number). An idempotency key (2.3) works on every action.
 
@@ -440,7 +443,7 @@ Checks of `room.open`, in this order, after the engine's own (404 case not visib
 permission 403, state 409):
 1. a room exists → 409 `Another quote is already selected`;
 2. 422: `revisionId` missing; `snapshotId` missing ("snapshotId is required: mark the comparison as reviewed first");
-   `acknowledgedGaps` not a list of ids;
+   `acknowledgedGaps` given but not a list of ids (it may be left out for a quote without gaps);
 3. revision not on this case → 404;
 4. 409 with the exact text: `Invitation revoked`; `Supplier organization not active`; `Decide-by passed`;
    `Replaced by r3` (the current revision's number); `Returned for correction`; `Withdrawn by the supplier`;
@@ -496,8 +499,8 @@ grant on any of them; the tower shows status and the responsible names only.
   "Open discussion with Velmora Metals (C)?", "Snapshot S-1 · checked just now: current, valid, 3 gaps to acknowledge"
   (or "… no gaps") in `data-testid="od-checked"`, one required tick box per gap (`name="ack"`), and the button
   "Open discussion as Ardent Vale Bullion (A)" (`data-testid="od-submit"`). If it cannot be opened now:
-  `data-testid="od-blocked"` and no button.
-- `POST /cases/:id/discussion` (`expectedVersion`, `revisionId`, `snapshotId`, `ack`, `idempotencyKey`) → 303 to the room;
+  `data-testid="od-blocked"` and no button. An earlier revision of a quote, or an unknown id: 404.
+- `POST /cases/:id/discussion` (`expectedVersion`, `revisionId`, `snapshotId`, `ack`, `idempotencyKey`) → 303 to the room (with `?info=`);
   a refusal → 303 back with the reason, nothing saved.
 - `GET /cases/:id/room`: the room, for an active participant (others 404). Markers: `data-testid="room-stamp"`,
   `"room-boundary"`, `"thread"`, `"agenda"`, `"notes"`, `"room-closed"`.
