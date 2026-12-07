@@ -1,4 +1,4 @@
-# Data model (m1 Spine + m2 Requests and quotes)
+# Data model (m1 Spine + m2 Requests and quotes + m3 Compare and correct)
 
 SYNTHETIC DEMO. All people, organizations and cases are synthetic. Source of the design:
 `milestones/m0-demo-design/DESIGN-REVIEW.md` 4.3 (database rules). m1 and m2 are built (m2: section "m2 tables" below).
@@ -86,6 +86,16 @@ Row-level security added (role `pmgt_app`; helper functions `app_is_buyer(case_i
 | `outbox_events` | on a case the reader can see, and `supplier_org_id` is null, the reader's own organization, or the reader is the buyer |
 
 The operator role has no grant on any m2 table.
+
+## m3 tables (migration `004_compare_correct`)
+
+| Table | Key columns | Rules |
+|---|---|---|
+| `comparison_snapshots` | `id uuid PK`, `case_id`, `rfq_id`, `seq int` (S-1, S-2 …), `revision_ids uuid[]`, `figures jsonb` (per revision: numbers as decimal strings, blanks as null, `knownTotal` null with a blank), `hash` (SHA-256 of the sorted revision ids), `created_at`, `created_by` | `UNIQUE (case_id, hash)`, `UNIQUE (case_id, seq)`; triggers refuse `UPDATE`, `DELETE`, `TRUNCATE`. "Current" or "out of date" is computed against the live set, never stored |
+| `correction_requests` | `id uuid PK`, `revision_id UNIQUE` (once per revision), `quote_id`, `case_id`, `supplier_org_id`, `reason NOT NULL` (1–500), `requested_at`, `requested_by` | insert trigger: the revision is the quote's current one, the quote is `under_review`, the request is open and before decide-by; triggers refuse `UPDATE`, `DELETE`, `TRUNCATE` |
+
+Row-level security: `comparison_snapshots` buyer only; `correction_requests` buyer, or `supplier_org_id = app.org_id` while
+invited. The operator role has no grant on either.
 
 ## Reset
 

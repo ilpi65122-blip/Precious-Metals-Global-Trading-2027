@@ -335,3 +335,21 @@ label.tick:focus-within { outline: 2px solid var(--gold-hi); outline-offset: 2px
 button[disabled] { opacity: .55; cursor: not-allowed; }
 @media (max-width: 860px) { .groups3 { grid-template-columns: 1fr; } }
 aside .card dl + h3 { margin-top: 1.1rem; }
+
+/* ---------- m3: side-by-side comparison (one column per quote; one card per quote on a phone, same row order) ---------- */
+.compare { margin: 1.4rem 0; }
+.cmp-grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 0 1rem; }
+.cmp-col { display: grid; grid-row: span 3; grid-template-rows: subgrid; border: 1px solid var(--line-2); border-radius: var(--r); padding: 1.1rem 1.2rem; background: var(--panel); position: relative; overflow: hidden; min-width: 0; }
+.cmp-col::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--gold), transparent 70%); }
+.cmp-col.blocked::before { background: linear-gradient(90deg, var(--bad), transparent 70%); }
+.cmp-col h3 { margin: 0 0 .6rem; display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.cmp-col dl { margin: 0; display: grid; grid-template-rows: repeat(10, minmax(2.5rem, auto)); align-content: start; }
+.cmp-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .8rem; align-items: center; padding: .3rem 0; border-top: 1px solid var(--line); }
+.cmp-row dt { color: var(--muted); font-weight: 600; }
+.cmp-row dd { margin: 0; font-weight: 600; }
+.cannot { color: #FFD9D1; font-weight: 800; }
+.cmp-form { margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--line); display: grid; gap: .5rem; align-content: start; }
+.cmp-form input[type=text] { width: 100%; }
+.cmp-actions { margin-top: 1rem; display: grid; gap: .6rem; }
+@media (max-width: 860px) { .cmp-grid { grid-template-columns: 1fr; gap: 1rem; } .cmp-col { grid-row: auto; display: block; } .cmp-col dl { grid-template-rows: none; } }
+@media (max-width: 420px) { .cmp-row { grid-template-columns: 6.2rem minmax(0, 1fr); } }

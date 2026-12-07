@@ -59,8 +59,8 @@ export function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E161C">
-<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m2a"><link rel="stylesheet" href="/static/vault.css?v=m2a">
-<script src="/static/light.js?v=m2a" defer></script></head>
+<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m3a"><link rel="stylesheet" href="/static/vault.css?v=m3a">
+<script src="/static/light.js?v=m3a" defer></script></head>
 <body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${VAULT}${top}
 <main id="main" tabindex="-1" class="${opts.publicPage ? '' : 'work'}">${body}</main>
 <footer><div class="wrap"><span>Synthetic demo with fictional people, organizations and cases. No real data, prices, trades or messages.${opts.publicPage ? '' : ' Local only.'}</span>

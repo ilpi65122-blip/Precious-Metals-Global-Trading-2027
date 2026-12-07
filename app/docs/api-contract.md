@@ -1,4 +1,4 @@
-# API contract (m1 Spine + m2 Requests and quotes)
+# API contract (m1 Spine + m2 Requests and quotes + m3 Compare and correct)
 
 SYNTHETIC DEMO. Local only (`http://localhost:3027`). Design source: `milestones/m0-demo-design/DESIGN-REVIEW.md`
 3.1, 4.1, 4.2, 4.3, 4.4. Rules source: `Precious-Metals-Global-Trading-2027/BLUEPRINT.md` ch. 3 and 5.
@@ -324,3 +324,79 @@ m2 acceptance tests are `tests/acceptance/m2-*.test.ts`; the builder's engine sm
 Fault points for T14 are the same two as in section 5 (they sit after the change of any action, so they work for
 `rfq.publish` and `quote.submit`). To move the clock to an exact time in a test: read `demo_clock` with `t.sqlAdmin`,
 then `clock.advance` as Priya with `{ minutes }`. To get the invitation version: `GET /api/cases/:id` as the supplier.
+
+## 7 m3: compare and correct
+
+Section 7 adds to sections 1 to 6; where it differs, section 7 wins. Texts changed by m3: the next action of
+`Quotes under review` is `Compare and decide` (was `Compare and decide (comes in m3)`); the buyer's `can{}` has two more
+flags (`snapshot`, `requestCorrection`); the buyer actions `invitation.add`, `invitation.revoke`, `rfq.cancel` are also
+allowed from `Correction requested` and `Revised quote under review`.
+
+### 7.1 Transition table (m3 rows; through `POST /api/actions`)
+
+| Action | Target (locked) | Who may | From (case status) | Effect | Payload | `expectedVersion` | Outbox type |
+|---|---|---|---|---|---|---|---|
+| `comparison.snapshot` | case | buyer (`rfq.manage`) | `Quotes under review`, `Correction requested`, `Revised quote under review` | saves an immutable snapshot `S-n` of the live revision set (the current revision of every quote that is `under_review` or `correction_requested` and whose invitation is not revoked) with its figures. If a snapshot of exactly that set exists, it is returned (`created: false`) and no row is added. Case version + 1 either way | `{}` | `cases.version` | `comparison.reviewed` |
+| `correction.request` | case | buyer | same three | one `correction_requests` row for that revision; the quote → `correction_requested`; the supplier's invitation version + 1; case → `Correction requested`, version + 1. The returned revision stays as submitted | `{ revisionId, reason: 1–500 }` | `cases.version` | `correction.requested` (about that supplier only) |
+| `quote.revise` (answer to a correction) | the supplier's invitation | supplier | own quote `correction_requested`, still valid, **before decide-by** (also after the quote deadline) | as in 6.2; the quote → `under_review`; the returned revision's gaps → `closed_by_revision`; case → `Revised quote under review` (or `Correction requested` if another correction is still open) | quote fields | invitation version | `quote.revised` |
+| `quote.withdraw` | same | supplier | own quote `under_review` or `correction_requested`, still valid | as in 6.2 | | invitation version | `quote.withdrawn` |
+
+Results: `comparison.snapshot` → `{ caseId, status, snapshotId, label: "S-1", revisionIds: [..], created }`;
+`correction.request` → `{ caseId, status, correctionId, quoteId, revisionId, quoteStatus: "correction_requested", invitationVersion }`.
+
+Refusals of `correction.request` (409 `invalid_state` with these exact messages; checked in this order, after 404 / stale
+version / permission): revision id not on this case → 404; `Invitation revoked`; `Supplier organization not active`;
+`Replaced by r3` (the revision is not the quote's current one; the number is the current revision's); `Returned for
+correction` (the quote already has an open correction: so a second request on the same revision is refused);
+`Withdrawn by the supplier`; `Quote expired`; `Decide-by passed`; then 422 for a missing or too long reason.
+`comparison.snapshot` with no live quote → 409 "There is no quote to compare".
+Denied: suppliers on these two actions → 403 (they see the case but lack `rfq.manage`); everyone else → 404.
+
+G-Window for the supplier (adds to 6.3): at or after the quote deadline a free revision is `Quote deadline passed`; an answer
+to an open correction is allowed until decide-by; at or after decide-by it is `Decide-by passed` (also when the sweep has
+already expired the request). An expired quote stays final (`Quote expired`), also with an open correction.
+
+### 7.2 Case status (buyer's view, control tower)
+
+| Status | When | Responsible | Next action | Gaps |
+|---|---|---|---|---|
+| `Correction requested` | ≥ 1 live quote has an open correction | the person who submitted the returned revision, e.g. `Cara (C)` (the earliest open correction if several) | `Submit revised quote` | as 6.2 (the returned revision's open gaps still count) |
+| `Revised quote under review` | no open correction, and ≥ 1 live quote's current revision answers a correction | Ana (A) | `Compare and decide` | as 6.2 |
+| `Quotes under review` | live quotes, none of the above | Ana (A) | `Compare and decide` | as 6.2 |
+
+Supplier's view (adds to 6.2): `Correction requested` · `Cara (you)` · `Submit revised quote` · deadline = decide-by ·
+`can.revise: true` until decide-by. After the answer: `Quote under review` · `Ana (buyer)` · `Waiting for the buyer`.
+
+### 7.3 Reads
+
+| Route | Buyer | Invited supplier | Anyone else |
+|---|---|---|---|
+| `GET /api/cases/:id/comparison` | `{ columns: [column], reviewed }` | 404 | 404 |
+| `GET /api/snapshots/:id` | `{ snapshot: { id, caseId, label, revisionIds, figures, at, current } }` | 404 | 404 |
+| `GET /api/cases/:id/quotes`, `/api/quotes/:id`, `/api/revisions/:id` | each revision has `correction: { id, reason, requestedAt } \| null` | only on its own revisions | 404 |
+
+`column` (one per quote whose invitation is not revoked, in supplier-letter order): `{ supplier, letter, quoteId, revision
+(the current one, as 6.6), status, openGaps: [field], knownTotal, validLeft, selectable, blocked, canReturn, history: [text] }`.
+- `knownTotal`: goods total + freight as a decimal string, or `null` when freight, insurance or tax is blank (the page says
+  `cannot total (3 gaps)`). There is no ranking field and no "best" anywhere.
+- `selectable` (text; nothing can be selected in m3, it says what would block opening a discussion in m4): `yes`;
+  `yes, with 3 gaps to acknowledge`; `no · Returned for correction`; `no · Withdrawn by the supplier`;
+  `no · Validity ended at D2 12:00`; `no · Supplier organization not active`. `blocked` is true for the `no` cases.
+- `history`: e.g. `["r1 superseded"]`, `["r1 returned for correction"]`; empty when there is one revision.
+- `reviewed`: `null`, or `{ id, label: "S-1", at: "D1 11:30", current }`. `current` is **computed**: true when a snapshot of
+  exactly the live revision set exists (that snapshot is shown); otherwise the newest snapshot with `current: false`, and
+  the page says `A quote changed since you reviewed it`. A quote's status label for a returned quote is `Returned for correction`.
+
+Pages: the buyer's case page has the section "Comparison" (`data-testid="compare-B"`, `compare-C` per column;
+`data-testid="reviewed"`), the button "Mark this comparison as reviewed as …" and, per column that can be returned, a
+reason field and "Request missing information from …". The supplier's page shows `data-testid="correction-reason"` with
+the buyer's reason and "Your r1 is kept as submitted (returned, not selectable)." Form routes:
+`POST /cases/:id/comparison/review` (`expectedVersion`), `POST /cases/:id/corrections` (`revisionId`, `reason`, `expectedVersion`).
+
+Not in m3: opening a discussion and the 409 "A quote changed since you reviewed it" on it (m4); JARVIS explanations,
+drafts and the revision-comparison task (m5). The operator's routes and role still carry no price, term or reason.
+
+### 7.4 Tests
+
+m3 acceptance tests are `tests/acceptance/m3-*.test.ts`; the builder's engine smoke is `tests/engine/m3-smoke.test.ts`.
+A quick start for a test: `POST /api/demo/sample` as Priya gives the story of 6.2 (B r2, C r1 with three gaps, clock D1 11:30).

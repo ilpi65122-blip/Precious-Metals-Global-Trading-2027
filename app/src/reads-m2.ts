@@ -5,6 +5,7 @@
 import { asReader, type Db, type Tx } from './db/db.js';
 import type { Actor } from './engine/actor.js';
 import { clockLabel, type CaseView } from './reads.js';
+import { liveSet } from './engine/m3.js';
 
 const scope = (a: Actor) => ({ role: 'app' as const, userId: a.userId, orgId: a.orgId });
 const LIVE = ['under_review', 'correction_requested'];
@@ -26,13 +27,15 @@ const isoOf = (v: unknown) => new Date(v as string).toISOString();
 export interface RfqView {
   id: string; number: string; status: string; metal: string; grossG: string; fineness: string; fineG: string; currency: string;
   priceBasis: string; region: string; deliveryFrom: string; deliveryTo: string; quoteDeadline: string; decideBy: string;
-  quoteDeadlineAt: string; decideByAt: string; publishedAt: string | null; beforeDeadline: boolean; hoursLeft: string | null;
+  quoteDeadlineAt: string; decideByAt: string; publishedAt: string | null; beforeDeadline: boolean; beforeDecideBy: boolean; hoursLeft: string | null;
 }
 export interface GapView { id: string; field: string; status: string }
 export interface RevisionView {
   id: string; revisionNo: number; currency: string; priceBasis: string; unitPrice: string; goodsTotal: string; freight: string | null; goodsPlusFreight: string | null;
   insurance: string | null; taxStatus: string | null; validUntil: string; validUntilAt: string; submittedAt: string; submittedBy: string;
   state: 'current' | 'superseded'; gaps: GapView[];
+  /** m3: the buyer returned this revision with a reason (it is kept as submitted). */
+  correction: { id: string; reason: string; requestedAt: string } | null;
 }
 export interface QuoteView {
   id: string; supplierOrgId: string; status: string; label: string; currentRevisionNo: number; validUntil: string; valid: boolean;
@@ -53,7 +56,7 @@ async function rfqOf(tx: Tx, caseId: string, k: Clock): Promise<RfqView | null> 
     id: r.id, number: r.number, status: r.status, metal: r.metal, grossG: r.gross_g, fineness: r.fineness, fineG: r.fine_g, currency: r.currency,
     priceBasis: r.price_basis, region: r.region, deliveryFrom: dayLabel(k, r.delivery_from), deliveryTo: dayLabel(k, r.delivery_to),
     quoteDeadline: label(k, r.quote_deadline), decideBy: label(k, r.decide_by), quoteDeadlineAt: isoOf(r.quote_deadline), decideByAt: isoOf(r.decide_by),
-    publishedAt: r.published_at ? label(k, r.published_at) : null, beforeDeadline: left > 0,
+    publishedAt: r.published_at ? label(k, r.published_at) : null, beforeDeadline: left > 0, beforeDecideBy: new Date(r.decide_by) > k.now,
     hoursLeft: left > 0 ? (left >= 60 ? `${Math.floor(left / 60)} h left` : `${left} min left`) : null,
   };
 }
@@ -66,6 +69,7 @@ async function quotesOf(tx: Tx, caseId: string, k: Clock): Promise<QuoteView[]> 
             r.freight::text AS freight,
             CASE WHEN r.freight IS NOT NULL AND r.insurance IS NOT NULL AND r.tax_status IS NOT NULL THEN (r.goods_total + r.freight)::text END AS total, r.insurance, r.tax_status, r.valid_until, r.submitted_at, coalesce(u.short_name, '—') AS by
        FROM quote_revisions r LEFT JOIN users u ON u.id = r.submitted_by WHERE r.case_id = $1 ORDER BY r.revision_no`, [caseId]);
+  const corr = await tx.query('SELECT id, revision_id, reason, requested_at FROM correction_requests WHERE case_id = $1', [caseId]);
   const gaps = await tx.query(`SELECT id, revision_id, field, status FROM gaps WHERE case_id = $1 ORDER BY CASE field WHEN 'freight' THEN 1 WHEN 'insurance' THEN 2 ELSE 3 END`, [caseId]);
   return qs.map((q: any) => {
     const revisions: RevisionView[] = revs.filter((r: any) => r.quote_id === q.id).map((r: any) => ({
@@ -73,10 +77,11 @@ async function quotesOf(tx: Tx, caseId: string, k: Clock): Promise<QuoteView[]> 
       freight: r.freight, goodsPlusFreight: r.total, insurance: r.insurance, taxStatus: r.tax_status, validUntil: label(k, r.valid_until), validUntilAt: isoOf(r.valid_until),
       submittedAt: label(k, r.submitted_at), submittedBy: r.by, state: r.revision_no === q.current_revision_no ? 'current' as const : 'superseded' as const,
       gaps: gaps.filter((g: any) => g.revision_id === r.id).map((g: any) => ({ id: g.id, field: g.field, status: g.status })),
+      correction: corr.filter((x: any) => x.revision_id === r.id).map((x: any) => ({ id: x.id, reason: x.reason, requestedAt: label(k, x.requested_at) }))[0] ?? null,
     }));
     const cur = revisions.find((r) => r.state === 'current')!;
     const lbl = q.status === 'expired' ? `Validity ended at ${cur.validUntil}` : q.status === 'withdrawn' ? 'Withdrawn by the supplier'
-      : q.status === 'under_review' ? 'Under review' : q.status;
+      : q.status === 'under_review' ? 'Under review' : q.status === 'correction_requested' ? 'Returned for correction' : q.status;
     return {
       id: q.id, supplierOrgId: q.supplier_org_id, status: q.status, label: lbl, currentRevisionNo: q.current_revision_no, validUntil: cur.validUntil,
       valid: LIVE.includes(q.status) && new Date(cur.validUntilAt) > k.now, openGaps: cur.gaps.filter((g) => g.status === 'open').map((g) => g.field), revisions,
@@ -87,6 +92,18 @@ async function quotesOf(tx: Tx, caseId: string, k: Clock): Promise<QuoteView[]> 
 export interface BuyerRequest {
   rfq: RfqView | null; draftInvitees: string[]; suppliers: Array<{ id: string; letter: string; name: string; status: string }>;
   invitations: InvitationView[];
+  comparison: Comparison;
+}
+
+/** m3: the live side-by-side comparison (one column per quote of a non-revoked invitation) and what was reviewed. */
+export interface CompareColumn {
+  supplier: string; letter: string; quoteId: string; revision: RevisionView; status: string; openGaps: string[];
+  knownTotal: string | null; validLeft: string | null; selectable: string; blocked: boolean; history: string[]; canReturn: boolean;
+}
+export interface Comparison {
+  columns: CompareColumn[];
+  /** The snapshot that matches the live set, or else the newest one (then `current` is false: a quote changed). */
+  reviewed: { id: string; label: string; at: string; current: boolean } | null;
 }
 
 /** The buyer's whole view of the request on her case. Call only after getCase() succeeded for the same person. */
@@ -107,13 +124,31 @@ export async function buyerRequest(db: Db, actor: Actor, caseId: string): Promis
       return { id: i.id, supplierOrgId: i.supplier_org_id, supplier: `${i.name} (${i.letter})`, letter: i.letter, status: i.status, label: lbl,
         version: i.version, invitedAt: label(k, i.invited_at), revokeReason: i.revoke_reason, orgStatus: i.org_status, quote };
     });
-    return { rfq, draftInvitees, suppliers, invitations };
+    const columns: CompareColumn[] = invitations.filter((i) => i.quote && i.status !== 'revoked').map((i) => {
+      const q = i.quote!; const cur = q.revisions.find((r) => r.state === 'current')!;
+      const left = Math.floor((new Date(cur.validUntilAt).getTime() - k.now.getTime()) / 60000);
+      const reasonNo = i.orgStatus !== 'approved' ? 'Supplier organization not active' : q.status === 'correction_requested' ? 'Returned for correction'
+        : q.status === 'withdrawn' ? 'Withdrawn by the supplier' : q.status === 'expired' ? q.label : null;
+      const live = q.status === 'under_review' || q.status === 'correction_requested';
+      return {
+        supplier: i.supplier, letter: i.letter, quoteId: q.id, revision: cur, status: q.status, openGaps: live ? q.openGaps : cur.gaps.filter((g) => g.status === 'open').map((g) => g.field),
+        knownTotal: cur.goodsPlusFreight, validLeft: live && left > 0 ? (left >= 60 ? `${Math.floor(left / 60)} h` : `${left} min`) : null,
+        selectable: reasonNo ? `no · ${reasonNo}` : q.openGaps.length ? `yes, with ${q.openGaps.length} ${q.openGaps.length === 1 ? 'gap' : 'gaps'} to acknowledge` : 'yes',
+        blocked: !!reasonNo, canReturn: q.status === 'under_review' && i.orgStatus === 'approved',
+        history: q.revisions.filter((r) => r.state !== 'current').map((r) => `r${r.revisionNo} ${r.correction ? 'returned for correction' : 'superseded'}`),
+      };
+    });
+    const live = await liveSet(tx, caseId);
+    const snaps = await tx.query('SELECT id, seq, hash, created_at FROM comparison_snapshots WHERE case_id = $1 ORDER BY seq DESC', [caseId]);
+    const hit = snaps.find((x: any) => x.hash === live.hash) ?? snaps[0];
+    const reviewed = hit ? { id: hit.id as string, label: `S-${hit.seq}`, at: label(k, hit.created_at), current: hit.hash === live.hash } : null;
+    return { rfq, draftInvitees, suppliers, invitations, comparison: { columns, reviewed } };
   });
 }
 
 export interface SupplierCase {
   c: CaseView; buyer: string; rfq: RfqView; invitation: { id: string; version: number; status: string }; quote: QuoteView | null;
-  perms: string[]; state: { rfqOpen: boolean; beforeDeadline: boolean; quoteStatus: string | null; quoteValid: boolean };
+  perms: string[]; state: { rfqOpen: boolean; beforeDeadline: boolean; beforeDecideBy: boolean; quoteStatus: string | null; quoteValid: boolean };
 }
 
 async function supplierBuild(tx: Tx, actor: Actor, row: any, k: Clock): Promise<SupplierCase | null> {
@@ -129,17 +164,18 @@ async function supplierBuild(tx: Tx, actor: Actor, row: any, k: Clock): Promise<
   else if (rfq.status === 'cancelled') status = 'Request cancelled';
   else if (quote?.status === 'expired') status = 'Quote expired';
   else if (quote?.status === 'withdrawn') status = 'Quote withdrawn';
+  else if (quote?.status === 'correction_requested' && open) { status = 'Correction requested'; responsible = `${actor.short} (you)`; nextAction = rfq.beforeDecideBy ? 'Submit revised quote' : 'none'; }
   else if (quote) { status = 'Quote under review'; responsible = `${row.buyer_person} (buyer)`; nextAction = 'Waiting for the buyer'; }
   else if (open && rfq.beforeDeadline) { status = 'Invited to quote'; responsible = `${actor.short} (you)`; nextAction = 'Submit your quote'; }
   else status = open ? 'Quote deadline passed' : 'Request closed';
-  const live = open && (status === 'Invited to quote' || status === 'Quote under review');
+  const live = open && (status === 'Invited to quote' || status === 'Quote under review' || status === 'Correction requested');
   const c: CaseView = {
-    id: caseId, status, responsible, nextAction, deadline: live ? (rfq.beforeDeadline ? rfq.quoteDeadlineAt : rfq.decideByAt) : null,
+    id: caseId, status, responsible, nextAction, deadline: live ? (rfq.beforeDeadline && status !== 'Correction requested' ? rfq.quoteDeadlineAt : rfq.decideByAt) : null,
     version: inv.version, gaps: quote && LIVE.includes(quote.status) ? quote.openGaps.length : 0, createdAt: isoOf(row.created_at),
     buyerOrg: `${row.buyer_name} (${row.buyer_letter})`,
   };
   return { c, buyer: c.buyerOrg!, rfq, invitation: { id: inv.id, version: inv.version, status: inv.status }, quote, perms: asg.permissions,
-    state: { rfqOpen: open, beforeDeadline: rfq.beforeDeadline, quoteStatus: quote?.status ?? null, quoteValid: quote?.valid ?? false } };
+    state: { rfqOpen: open, beforeDeadline: rfq.beforeDeadline, beforeDecideBy: rfq.beforeDecideBy, quoteStatus: quote?.status ?? null, quoteValid: quote?.valid ?? false } };
 }
 
 /** A supplier's own slice of one case, or null (hidden: not invited, invitation revoked, assignment ended). */
@@ -186,4 +222,14 @@ export async function gapById(db: Db, actor: Actor, id: string): Promise<(GapVie
 export async function towerOrgs(db: Db): Promise<Array<{ id: string; letter: string; name: string; status: string }>> {
   return asReader(db, { role: 'operator' }, async (tx) => (await tx.query(
     `SELECT id, letter, name, status FROM org_metadata WHERE kind = 'trading' ORDER BY letter`)).map((o: any) => ({ id: o.id, letter: o.letter, name: o.name, status: o.status })));
+}
+
+/** m3: one comparison snapshot by id, for the buyer only (RLS); else null → 404. */
+export async function snapshotById(db: Db, actor: Actor, id: string) {
+  return asReader(db, scope(actor), async (tx) => {
+    const r = (await tx.query('SELECT id, case_id, seq, revision_ids, figures, hash, created_at FROM comparison_snapshots WHERE id = $1', [id]))[0];
+    if (!r) return null;
+    const live = await liveSet(tx, r.case_id);
+    return { id: r.id, caseId: r.case_id, label: `S-${r.seq}`, revisionIds: r.revision_ids, figures: r.figures, at: label(await clock(tx), r.created_at), current: r.hash === live.hash };
+  });
 }

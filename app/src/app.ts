@@ -127,7 +127,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const found = await reads.getCase(db, actor, id);
     if (found) {
       const br = await m2.buyerRequest(db, actor, id);
-      const can = canCase(actor, found.c.status, found.assignmentPerms, { beforeDeadline: br.rfq?.beforeDeadline });
+      const can = canCase(actor, found.c.status, found.assignmentPerms, { beforeDeadline: br.rfq?.beforeDeadline, beforeDecideBy: br.rfq?.beforeDecideBy });
       const request = views2.requestSection(await ctx(req), found.c, can, br, o.posted, o.info);
       return sendHtml(reply, views.casePage(await ctx(req), found.c, can, await reads.caseAudit(db, actor, id), o.message, request), o.status ?? 200);
     }
@@ -178,6 +178,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     info: (r) => `Revision ${r.revisionNo} submitted. Goods total ${m2.group(r.goodsTotal)} ${r.currency} (server).`
       + (r.gaps.length ? ` ${r.gaps.length} ${r.gaps.length === 1 ? 'gap' : 'gaps'}: ${r.gaps.join(', ')}. Each blank will show as a gap to the buyer.` : ''),
   }));
+  caseAction('/cases/:id/comparison/review', () => ({ action: 'comparison.snapshot', payload: {}, info: (r) => `Reviewed as ${r.label}.` }));
+  caseAction('/cases/:id/corrections', (b) => ({ action: 'correction.request', payload: { revisionId: b.revisionId, reason: b.reason }, info: () => 'Correction requested. The supplier sees your reason only.' }));
   caseAction('/cases/:id/quote/withdraw', (b) => ({ action: 'quote.withdraw', payload: { reason: b.reason }, info: () => 'Quote withdrawn.' }));
 
   app.post('/cases/:id/cancel', async (req, reply) => {
@@ -300,7 +302,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     api.get('/cases/:id', async (req, reply) => {
       const id = (req.params as any).id as string;
       const found = await reads.getCase(db, req.actor!, id);
-      if (found) return { case: pick(found.c), can: canCase(req.actor!, found.c.status, found.assignmentPerms, { beforeDeadline: (await m2.buyerRequest(db, req.actor!, id)).rfq?.beforeDeadline }) };
+      if (found) {
+        const rfq = (await m2.buyerRequest(db, req.actor!, id)).rfq;
+        return { case: pick(found.c), can: canCase(req.actor!, found.c.status, found.assignmentPerms, { beforeDeadline: rfq?.beforeDeadline, beforeDecideBy: rfq?.beforeDecideBy }) };
+      }
       const s = await m2.supplierCase(db, req.actor!, id);
       if (s) return { case: pick(s.c), role: 'supplier', can: canQuote(req.actor!, s.perms, s.state) };
       await auditDeniedRead(db, identity(req.actor!), 'case.view', 'case', id); return notFoundJson(reply);
@@ -346,6 +351,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     byId('/quotes/:id', 'quote', (a, id) => m2.quoteById(db, a, id));
     byId('/revisions/:id', 'revision', (a, id) => m2.revisionById(db, a, id));
     byId('/gaps/:id', 'gap', (a, id) => m2.gapById(db, a, id));
+    byId('/snapshots/:id', 'snapshot', (a, id) => m2.snapshotById(db, a, id));
+    // m3: the live comparison, for the buyer only. A supplier never has one (404).
+    api.get('/cases/:id/comparison', async (req, reply) => {
+      const id = (req.params as any).id as string;
+      if (await reads.getCase(db, req.actor!, id)) return (await m2.buyerRequest(db, req.actor!, id)).comparison;
+      await auditDeniedRead(db, identity(req.actor!), 'comparison.view', 'case', id); return notFoundJson(reply);
+    });
     api.get('/tower/orgs', async (req, reply) => {
       if (!req.actor!.grants.includes('tower.view')) { await auditDeniedRead(db, identity(req.actor!), 'tower.view', 'tower', null); return notFoundJson(reply); }
       return { organizations: await m2.towerOrgs(db) };

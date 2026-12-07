@@ -19,7 +19,8 @@ export interface ActionDef {
   viaEngine: boolean;
 }
 
-const OPEN_STATES = ['Request issued', 'Quotes under review'];
+const OPEN_STATES = ['Request issued', 'Quotes under review', 'Correction requested', 'Revised quote under review'];
+const REVIEW_STATES = ['Quotes under review', 'Correction requested', 'Revised quote under review'];
 
 export const ACTIONS: Record<string, ActionDef> = {
   'case.open': { name: 'case.open', target: 'counter', needs: { membership: 'rfq.create', orgKind: 'trading' }, versioned: false, outbox: 'case.opened', viaEngine: true },
@@ -32,6 +33,9 @@ export const ACTIONS: Record<string, ActionDef> = {
   'invitation.add': { name: 'invitation.add', target: 'case', needs: { assignment: 'rfq.manage' }, from: OPEN_STATES, versioned: true, outbox: 'invitation.created', viaEngine: true },
   'invitation.revoke': { name: 'invitation.revoke', target: 'case', needs: { assignment: 'rfq.manage' }, from: OPEN_STATES, versioned: true, outbox: 'invitation.revoked', viaEngine: true },
   'rfq.cancel': { name: 'rfq.cancel', target: 'case', needs: { assignment: 'rfq.manage' }, from: OPEN_STATES, versioned: true, outbox: 'rfq.cancelled', viaEngine: true },
+  // m3: the buyer records what she compared, and returns a quote to its supplier with a reason (design review 3.3, 4.2).
+  'comparison.snapshot': { name: 'comparison.snapshot', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'comparison.reviewed', viaEngine: true },
+  'correction.request': { name: 'correction.request', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'correction.requested', viaEngine: true },
   // Supplier actions lock the case, then the supplier's own invitation; expectedVersion is the invitation's version.
   'quote.submit': { name: 'quote.submit', target: 'invitation', needs: { assignment: 'quote.submit' }, versioned: true, outbox: 'quote.submitted', viaEngine: true },
   'quote.revise': { name: 'quote.revise', target: 'invitation', needs: { assignment: 'quote.submit' }, versioned: true, outbox: 'quote.revised', viaEngine: true },
@@ -46,16 +50,18 @@ export const ACTIONS: Record<string, ActionDef> = {
 
 export const NEXT_ACTION_PUBLISH = 'Publish request';
 export const NEXT_ACTION_QUOTE = 'Submit your quote';
-export const NEXT_ACTION_COMPARE = 'Compare and decide (comes in m3)';
+export const NEXT_ACTION_COMPARE = 'Compare and decide';
+export const NEXT_ACTION_CORRECT = 'Submit revised quote';
 
 /** Status → responsible and next action (design review 4.2, the m1 part). */
-export function derive(status: CaseStatus, buyerUserId: string): { responsible: string | null; nextAction: string | null } {
+export function derive(status: CaseStatus, buyerUserId: string, supplierUserId: string | null = null): { responsible: string | null; nextAction: string | null } {
   switch (status) {
     case 'Draft': return { responsible: buyerUserId, nextAction: NEXT_ACTION_PUBLISH };
     case 'Request issued': return { responsible: null, nextAction: NEXT_ACTION_QUOTE };
-    case 'Quotes under review': return { responsible: buyerUserId, nextAction: NEXT_ACTION_COMPARE };
+    case 'Quotes under review': case 'Revised quote under review': return { responsible: buyerUserId, nextAction: NEXT_ACTION_COMPARE };
+    case 'Correction requested': return { responsible: supplierUserId, nextAction: NEXT_ACTION_CORRECT };
     case 'Cancelled': case 'Closed': case 'Expired': case 'Superseded': return { responsible: null, nextAction: null };
-    default: throw new Error(`status ${status} is not reachable in m2`);
+    default: throw new Error(`status ${status} is not reachable in m3`);
   }
 }
 
@@ -82,22 +88,25 @@ export function canGlobal(actor: Actor): GlobalCan {
   };
 }
 
-export interface CaseCan { cancel: boolean; saveRfq: boolean; publishRfq: boolean; invite: boolean; revokeInvitation: boolean; cancelRfq: boolean }
+export interface CaseCan { cancel: boolean; saveRfq: boolean; publishRfq: boolean; invite: boolean; revokeInvitation: boolean; cancelRfq: boolean; snapshot: boolean; requestCorrection: boolean }
 
 /** `gates.beforeDeadline` = the request's quote deadline has not passed (G-Window): no invitation after it. */
-export function canCase(actor: Actor, status: string, assignmentPerms: string[], gates: { beforeDeadline?: boolean } = {}): CaseCan {
+export function canCase(actor: Actor, status: string, assignmentPerms: string[], gates: { beforeDeadline?: boolean; beforeDecideBy?: boolean } = {}): CaseCan {
   const ok = (name: string) => { const d = ACTIONS[name]; return hasPermission(actor, d, assignmentPerms) && (!d.from || d.from.includes(status)); };
   return {
     cancel: ok('case.cancel'), saveRfq: ok('rfq.save'), publishRfq: ok('rfq.publish'), invite: ok('invitation.add') && gates.beforeDeadline !== false,
     revokeInvitation: ok('invitation.revoke'), cancelRfq: ok('rfq.cancel'),
+    snapshot: ok('comparison.snapshot'), requestCorrection: ok('correction.request') && gates.beforeDecideBy !== false,
   };
 }
 
 export interface QuoteCan { submit: boolean; revise: boolean; withdraw: boolean }
 
 /** Supplier buttons. `q` is what the supplier's own invitation and quote look like now (same checks as the engine gates). */
-export function canQuote(actor: Actor, assignmentPerms: string[], q: { rfqOpen: boolean; beforeDeadline: boolean; quoteStatus: string | null; quoteValid: boolean }): QuoteCan {
+export function canQuote(actor: Actor, assignmentPerms: string[], q: { rfqOpen: boolean; beforeDeadline: boolean; beforeDecideBy?: boolean; quoteStatus: string | null; quoteValid: boolean }): QuoteCan {
   const perm = hasPermission(actor, ACTIONS['quote.submit'], assignmentPerms) && actor.orgStatus === 'approved' && q.rfqOpen;
   const live = q.quoteStatus === 'under_review' && q.quoteValid;
-  return { submit: perm && q.beforeDeadline && q.quoteStatus === null, revise: perm && q.beforeDeadline && live, withdraw: perm && live };
+  // G-Window: free revisions until the quote deadline; an answer to a correction until decide-by.
+  const answer = q.quoteStatus === 'correction_requested' && q.quoteValid && q.beforeDecideBy !== false;
+  return { submit: perm && q.beforeDeadline && q.quoteStatus === null, revise: perm && ((q.beforeDeadline && live) || answer), withdraw: perm && (live || (q.quoteStatus === 'correction_requested' && q.quoteValid)) };
 }

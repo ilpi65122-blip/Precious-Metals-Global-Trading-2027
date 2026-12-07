@@ -37,7 +37,7 @@ export interface Change {
 }
 
 // ---------- input helpers (422) ----------
-const bad = (m: string) => new EngineError('invalid_input', m);
+export const bad = (m: string) => new EngineError('invalid_input', m);
 
 function text(v: unknown, name: string, max = 80): string {
   if (typeof v !== 'string' || v.trim() === '') throw bad(`${name} is required`);
@@ -71,12 +71,12 @@ export function demoTime(v: unknown, name: string, epoch: Date): string {
   return new Date(epoch.getTime() + mins * 60000).toISOString();
 }
 
-async function clock(tx: Tx): Promise<{ epoch: Date; now: Date }> {
+export async function clock(tx: Tx): Promise<{ epoch: Date; now: Date }> {
   const r = (await tx.query('SELECT epoch, current_at FROM demo_clock WHERE id = 1'))[0];
   return { epoch: new Date(r.epoch), now: new Date(r.current_at) };
 }
 
-function reason(v: unknown, required: boolean): string | null {
+export function reason(v: unknown, required: boolean): string | null {
   if (blank(v)) { if (required) throw bad('A reason is required'); return null; }
   if (typeof v !== 'string') throw bad('The reason must be text');
   const t = v.trim();
@@ -91,19 +91,32 @@ export async function recompute(tx: Tx, c: any): Promise<{ version: number; stat
   let status: CaseStatus = c.status;
   let gaps = 0;
   let deadline: string | null = null;
+  let supplierUser: string | null = null;
   if (!rfq || rfq.status === 'draft') status = c.status === 'Cancelled' ? 'Cancelled' : 'Draft';
   else if (rfq.status === 'open') {
     const live = (await tx.query(
       `SELECT count(*)::int AS n FROM quotes q JOIN invitations i ON i.id = q.invitation_id
         WHERE q.case_id = $1 AND q.status = ANY($2) AND i.status <> 'revoked'`, [c.id, LIVE]))[0].n as number;
-    status = live > 0 ? 'Quotes under review' : 'Request issued';
+    // m3: an open correction puts the case with that supplier; an answered one is a "Revised quote under review".
+    const returned = (await tx.query(
+      `SELECT r.submitted_by FROM quotes q JOIN invitations i ON i.id = q.invitation_id
+         JOIN quote_revisions r ON r.quote_id = q.id AND r.revision_no = q.current_revision_no
+         JOIN correction_requests cr ON cr.revision_id = r.id
+        WHERE q.case_id = $1 AND q.status = 'correction_requested' AND i.status <> 'revoked' ORDER BY cr.requested_at, cr.id LIMIT 1`, [c.id]))[0];
+    const answered = (await tx.query(
+      `SELECT count(*)::int AS n FROM quotes q JOIN invitations i ON i.id = q.invitation_id
+         JOIN quote_revisions p ON p.quote_id = q.id AND p.revision_no = q.current_revision_no - 1
+         JOIN correction_requests cr ON cr.revision_id = p.id
+        WHERE q.case_id = $1 AND q.status = 'under_review' AND i.status <> 'revoked'`, [c.id]))[0].n as number;
+    supplierUser = returned?.submitted_by ?? null;
+    status = live === 0 ? 'Request issued' : returned ? 'Correction requested' : answered > 0 ? 'Revised quote under review' : 'Quotes under review';
     gaps = (await tx.query(
       `SELECT count(*)::int AS n FROM gaps g JOIN quotes q ON q.id = g.quote_id JOIN invitations i ON i.id = q.invitation_id
         WHERE g.case_id = $1 AND g.status = 'open' AND q.status = ANY($2) AND i.status <> 'revoked'`, [c.id, LIVE]))[0].n as number;
     deadline = new Date(now < new Date(rfq.quote_deadline) ? rfq.quote_deadline : rfq.decide_by).toISOString();
   } else if (rfq.status === 'expired') status = 'Expired';
   else if (rfq.status === 'cancelled') status = 'Cancelled';
-  const d = derive(status, c.created_by);
+  const d = derive(status, c.created_by, supplierUser);
   const version = c.version + 1;
   await tx.query(
     `UPDATE cases SET status = $2, responsible_user_id = $3, next_action = $4, deadline = $5, open_gaps = $6, version = $7,
@@ -205,7 +218,7 @@ async function readQuoteInput(tx: Tx, payload: Record<string, unknown>, rfq: any
   return { unitPrice, freight, insurance, taxStatus, validUntil };
 }
 
-const conflict = (m: string) => new EngineError('invalid_state', m);
+export const conflict = (m: string) => new EngineError('invalid_state', m);
 
 // ---------- the actions ----------
 export async function performM2(tx: Tx, action: string, actor: Actor, payload: Record<string, unknown>,
@@ -291,6 +304,8 @@ export async function performM2(tx: Tx, action: string, actor: Actor, payload: R
         `SELECT q.*, r.valid_until, r.id AS revision_id FROM quotes q
            JOIN quote_revisions r ON r.quote_id = q.id AND r.revision_no = q.current_revision_no WHERE q.invitation_id = $1`, [inv.id]))[0];
       const { now } = await clock(tx);
+      // G-Window: an answer to a correction is possible until decide-by; after it the reason is named exactly.
+      if (quote?.status === 'correction_requested' && action !== 'quote.withdraw' && now >= new Date(rfq.decide_by)) throw conflict('Decide-by passed');
       if (rfq.status !== 'open' || inv.status === 'closed') throw conflict('The request is not open');
       if (quote?.status === 'expired' || (quote && LIVE.includes(quote.status) && new Date(quote.valid_until) <= now)) throw conflict('Quote expired');
       if (quote?.status === 'withdrawn') throw conflict('Withdrawn by the supplier');
@@ -351,6 +366,10 @@ export async function performM2(tx: Tx, action: string, actor: Actor, payload: R
         supplierOrgId: inv.supplier_org_id, outboxPayload: { revisionNo, gaps: gaps.length },
         result: { caseId: c.id, quoteId, revisionId: rev.id, revisionNo, goodsTotal: rev.goods_total, currency: rfq.currency, gaps, quoteStatus: 'under_review' },
       };
+    }
+    case 'comparison.snapshot': case 'correction.request': {
+      const m3 = await import('./m3.js');
+      return action === 'comparison.snapshot' ? m3.snapshot(tx, c, actor) : m3.requestCorrection(tx, c, actor, payload);
     }
     case 'org.suspend': case 'org.reinstate': {
       const o = locked.lockedOrg;

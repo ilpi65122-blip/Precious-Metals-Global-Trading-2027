@@ -31,7 +31,7 @@ describe('T10 revision window: free revisions until the quote deadline D2 17:00'
     expect(r.result).toMatchObject({ revisionNo: 1, quoteStatus: 'under_review', goodsTotal: '50049.90' });
     quoteId = r.result.quoteId; revIds.push(r.result.revisionId);
     expect((await t.sqlAdmin('select status, version from invitations where supplier_org_id = $1', [ORG.B]))[0]).toEqual({ status: 'quoted', version: invBefore + 1 });
-    expect((await ana.get(`/api/cases/${CASE_1}`)).json().case).toMatchObject({ status: 'Quotes under review', responsible: 'Ana (A)', nextAction: 'Compare and decide (comes in m3)' });
+    expect((await ana.get(`/api/cases/${CASE_1}`)).json().case).toMatchObject({ status: 'Quotes under review', responsible: 'Ana (A)', nextAction: 'Compare and decide' });
   });
 
   it('a second quote.submit by the same supplier → 409; still one quote for B [4.3 "One quote per invitation"; contract 6.2 "no quote yet"]', async () => {

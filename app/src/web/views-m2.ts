@@ -3,7 +3,7 @@
 // Design review 3.4 (sketches "Step 1" and "Step 2"). No ranking, no "best", no total for a quote with gaps.
 import { html, Safe } from './html.js';
 import type { CaseCan, QuoteCan } from '../engine/transitions.js';
-import { group, type BuyerRequest, type InvitationView, type QuoteView, type RevisionView, type RfqView, type SupplierCase } from '../reads-m2.js';
+import { group, type Comparison, type BuyerRequest, type InvitationView, type QuoteView, type RevisionView, type RfqView, type SupplierCase } from '../reads-m2.js';
 import type { CaseView } from '../reads.js';
 import { ICON, page, ribbon, statusTag, when, type PageCtx } from './views.js';
 
@@ -90,16 +90,17 @@ function revisionFacts(r: RevisionView, withTotal: boolean): Safe {
 
 function history(q: QuoteView): Safe {
   return html`<p class="note hist-cap">Revision history · amounts in ${q.revisions[0]?.currency ?? 'SYN'} (synthetic)</p><ol class="hist" aria-label="Revision history">${q.revisions.map((r) => html`<li>
-    <strong>r${r.revisionNo}</strong> ${r.submittedAt} (${r.unitPrice}, freight ${r.freight ?? 'not stated'}) → ${r.state === 'current' ? (q.status === 'under_review' ? 'current' : q.label) : 'superseded'}</li>`)}</ol>`;
+    <strong>r${r.revisionNo}</strong> ${r.submittedAt} (${r.unitPrice}, freight ${r.freight ?? 'not stated'}) → ${r.state === 'current' ? (q.status === 'under_review' ? 'current' : q.label) : r.correction ? 'returned for correction' : 'superseded'}</li>`)}</ol>`;
 }
 
 function supplierBlock(c: CaseView, can: CaseCan, i: InvitationView): Safe {
   const q = i.quote; const cur = q?.revisions.find((r) => r.state === 'current');
-  const dead = i.status === 'revoked' || (q && q.status !== 'under_review') || i.orgStatus !== 'approved';
+  const dead = i.status === 'revoked' || (q && q.status !== 'under_review' && q.status !== 'correction_requested') || i.orgStatus !== 'approved';
   return html`<article class="quote-block ${dead ? 'ended' : ''}" aria-labelledby="qb-${i.id}" data-testid="quote-block-${i.letter}">
     <header><h3 id="qb-${i.id}"><span class="crest ${i.letter}" aria-hidden="true">${i.letter}</span> ${i.supplier}</h3>
       <span class="chip ${dead ? 'never' : q ? 'built' : 'next'}">${i.label}</span></header>
     ${q && cur ? html`<p class="note">Revision ${cur.revisionNo} of ${q.revisions.length}, submitted ${cur.submittedAt} by ${cur.submittedBy}${q.openGaps.length && !dead ? html` · <strong>${q.openGaps.length} gaps: ${q.openGaps.join(', ')}</strong>` : ''}</p>
+      ${cur.correction ? html`<p class="note">Returned for correction ${cur.correction.requestedAt}. Your reason: "${cur.correction.reason}"</p>` : ''}
       ${revisionFacts(cur, true)}${history(q)}` : html`<p class="note">Invited ${i.invitedAt}. No quote yet.</p>`}
     ${i.status === 'revoked' ? html`<p class="note">Invitation revoked. Reason: ${i.revokeReason ?? '—'}. Their revisions stay in your history.</p>` : ''}
     ${can.revokeInvitation && (i.status === 'active' || i.status === 'quoted') ? html`
@@ -108,6 +109,45 @@ function supplierBlock(c: CaseView, can: CaseCan, i: InvitationView): Safe {
         <div><label for="rv-${i.id}">Reason for revoking ${i.supplier}</label><input id="rv-${i.id}" type="text" name="reason" required maxlength="500"></div>
         <button type="submit" class="danger">Revoke invitation</button></form>` : ''}
   </article>`;
+}
+
+// ---------- Buyer: the comparison (m3; design review 3.4 "Step 3: compare, with the gap") ----------
+function comparisonSection(ctx: PageCtx, c: CaseView, can: CaseCan, cmp: Comparison): Safe {
+  const a = ctx.actor!;
+  if (cmp.columns.length === 0) return html`<section class="compare" aria-labelledby="h-compare"><h2 id="h-compare">Comparison</h2><p class="empty">No quotes to compare yet.</p></section>`;
+  const rv = cmp.reviewed;
+  const row = (k: string, v: unknown) => html`<div class="cmp-row"><dt>${k}</dt><dd>${v}</dd></div>`;
+  return html`<section class="compare" aria-labelledby="h-compare"><h2 id="h-compare">Comparison</h2>
+    <p class="note">Side by side, as received. No ranking and no "best". A blank is a gap, never zero, and a quote with gaps has no total. All amounts are synthetic (SYN), never market prices.</p>
+    ${rv ? (rv.current ? html`<p class="info" role="status" data-testid="reviewed">Reviewed as ${rv.label} at ${rv.at} · current</p>`
+      : html`<p class="alert" role="status" data-testid="reviewed">A quote changed since you reviewed it. ${rv.label} (${rv.at}) is out of date.</p>`)
+      : html`<p class="note" data-testid="reviewed">Not reviewed yet.</p>`}
+    <div class="cmp-grid" style="--cols:${cmp.columns.length}">${cmp.columns.map((col) => { const r = col.revision; return html`
+      <article class="cmp-col ${col.blocked ? 'blocked' : ''}" aria-labelledby="cmp-${col.letter}" data-testid="compare-${col.letter}">
+        <h3 id="cmp-${col.letter}"><span class="crest ${col.letter}" aria-hidden="true">${col.letter}</span> ${col.supplier} <span class="chip next">r${r.revisionNo}</span></h3>
+        <dl>
+          ${row('Price basis', r.priceBasis)}
+          ${row('Unit price', syn(r.unitPrice, r.currency))}
+          ${row('Goods total', syn(r.goodsTotal, r.currency))}
+          ${row('Freight', r.freight === null ? gapMark('freight') : syn(r.freight, r.currency))}
+          ${row('Insurance', r.insurance === null ? gapMark('insurance') : r.insurance)}
+          ${row('Tax status', r.taxStatus === null ? gapMark('tax') : r.taxStatus)}
+          ${row('Known total', col.knownTotal === null ? html`<span class="cannot">cannot total (${col.openGaps.length || r.gaps.length} ${(col.openGaps.length || r.gaps.length) === 1 ? 'gap' : 'gaps'})</span>` : html`${syn(col.knownTotal, r.currency)} <span class="note">goods + freight</span>`)}
+          ${row('Valid until', html`${r.validUntil}${col.validLeft ? html` <span class="note">(${col.validLeft})</span>` : ''}`)}
+          ${row('Selectable', html`<span class="${col.blocked ? 'cannot' : ''}">${col.selectable}</span>`)}
+          ${row('History', col.history.length ? col.history.join(' · ') : `r${r.revisionNo} current`)}
+        </dl>
+        ${can.requestCorrection && col.canReturn ? html`<form method="post" action="/cases/${c.id}/corrections" class="cmp-form">
+          <input type="hidden" name="expectedVersion" value="${c.version}"><input type="hidden" name="revisionId" value="${r.id}">
+          <label for="corr-${col.letter}">Reason for ${col.supplier}</label>
+          <input id="corr-${col.letter}" type="text" name="reason" required maxlength="500" placeholder="Please state freight, insurance and tax status.">
+          <button type="submit" class="ghost">Request missing information from ${col.supplier}</button></form>` : ''}
+      </article>`; })}</div>
+    <div class="cmp-actions">
+      ${can.snapshot ? html`<form method="post" action="/cases/${c.id}/comparison/review"><input type="hidden" name="expectedVersion" value="${c.version}">
+        <button type="submit" ${rv?.current ? new Safe('class="ghost"') : ''}>Mark this comparison as reviewed as ${a.orgName} (${a.orgLetter})</button></form>` : ''}
+      <p class="note">"Selectable" says what would block opening a discussion. Opening a discussion comes in m4; "Ask JARVIS to explain" comes in m5 (not built yet). Opening a discussion will not accept a quote, place an order or move funds (legal effect open, pending review).</p>
+    </div></section>`;
 }
 
 // ---------- Buyer: the published request ----------
@@ -133,8 +173,9 @@ function publishedRequest(ctx: PageCtx, c: CaseView, can: CaseCan, req: BuyerReq
         <div><label for="cancel-rfq">Cancel this request (reason, optional)</label><input id="cancel-rfq" type="text" name="reason" maxlength="500"></div>
         <button type="submit" class="danger">Cancel request as ${a.orgName} (${a.orgLetter})</button></form>` : ''}
     </section></div>
-  <section aria-labelledby="h-quotes" class="quotes-panel"><h2 id="h-quotes">Quotes</h2>
-    <p class="note">One block per invited supplier, as received. No ranking and no "best": the side-by-side comparison with gaps comes in m3. All amounts are synthetic (SYN), never market prices.</p>
+  ${comparisonSection(ctx, c, can, req.comparison)}
+  <section aria-labelledby="h-quotes" class="quotes-panel"><h2 id="h-quotes">Quotes and history</h2>
+    <p class="note">One block per invited supplier, as received, with every revision. No ranking and no "best". All amounts are synthetic (SYN), never market prices.</p>
     <div class="quote-grid">${req.invitations.map((i) => supplierBlock(c, can, i))}</div></section>`;
 }
 
@@ -156,6 +197,8 @@ export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, t
   const form = can.submit || can.revise ? html`
     <form method="post" action="/cases/${c.id}/quote" class="card quote-form" aria-labelledby="h-quote">
       <h2 id="h-quote">${can.revise ? `Revise your quote (revision ${nextNo})` : 'Your quote'}</h2>
+      ${cur?.correction && q?.status === 'correction_requested' ? html`<div class="info" data-testid="correction-reason"><strong>Buyer's reason:</strong> "${cur.correction.reason}"<br>
+        Your r${cur.revisionNo} is kept as submitted (returned, not selectable). The fields below are copied from it; change what is needed.</div>` : ''}
       <p class="note">Private: only ${s.buyer} reads it. Amounts are synthetic (${r.currency}), never market prices. Times are demo days and hours, such as "D3 17:00".</p>
       <input type="hidden" name="expectedVersion" value="${s.invitation.version}"><input type="hidden" name="do" value="${can.revise ? 'revise' : 'submit'}">
       <input type="hidden" name="currency" value="${r.currency}">
@@ -176,7 +219,7 @@ export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, t
     </form>` : '';
   const why = !q && !can.submit ? (a.orgStatus !== 'approved' ? 'Supplier organization not active' : r.status !== 'open' ? `The request is ${r.status}.` : 'Quote deadline passed')
     : q && !can.revise ? (a.orgStatus !== 'approved' ? 'Supplier organization not active' : q.status === 'expired' ? `${q.label}. An expired quote is final.` : q.status === 'withdrawn' ? 'You withdrew this quote. That is final.'
-      : r.status !== 'open' ? `The request is ${r.status}.` : 'Quote deadline passed: no free revision.') : null;
+      : r.status !== 'open' ? `The request is ${r.status}.` : q.status === 'correction_requested' ? 'Decide-by passed' : 'Quote deadline passed: no free revision.') : null;
   return page(c.id, html`
     <div class="ingot-stage"><section class="ingot" aria-labelledby="case-title"><p class="over">Invitation · from ${s.buyer}</p>
       <h1 id="case-title">${c.id}</h1><p class="stamp">${r.metal} · ${group(r.fineG)} fine g · ${r.region} · ${r.currency}</p></section></div>
@@ -197,7 +240,7 @@ export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, t
       <aside>
         <section class="card" aria-labelledby="h-own"><h2 id="h-own">Your quote</h2>
           ${q && cur ? html`<p>${statusTag(c.status)} <span class="note">revision ${cur.revisionNo}${q.status !== 'under_review' ? ` · ${q.label}` : ''}</span></p>
-            ${q.openGaps.length && q.status === 'under_review' ? html`<p class="gap-hint">${ICON.gap} ${q.openGaps.length} gaps: ${q.openGaps.join(', ')}. Each blank shows as a gap to the buyer.</p>` : ''}
+            ${q.openGaps.length && (q.status === 'under_review' || q.status === 'correction_requested') ? html`<p class="gap-hint">${ICON.gap} ${q.openGaps.length} gaps: ${q.openGaps.join(', ')}. Each blank shows as a gap to the buyer.</p>` : ''}
             ${revisionFacts(cur, false)}<h3>History</h3>${history(q)}` : html`<p class="note">No quote yet.</p>`}</section>
         <section class="card" aria-labelledby="h-timeline"><h2 id="h-timeline">Timeline</h2>
           <p class="note">Your organization's actions on this case, from the audit trail.</p>

@@ -173,9 +173,9 @@ describe('Extra: gaps (each blank = exactly one gap row; a later revision that f
     expect((await priya.get('/tower')).body).toContain(CASE_1);
   });
 
-  it('Ana\'s ribbon reads "Quotes under review · Ana (A) · Compare and decide (comes in m3) · D2 17:00 · v[n] · gaps 3" [instruction Task 6]', async () => {
+  it('Ana\'s ribbon reads "Quotes under review · Ana (A) · Compare and decide · D2 17:00 · v[n] · gaps 3" [instruction Task 6]', async () => {
     const v = await caseVersion(t);
-    expect(ribbonOf((await ana.get(`/cases/${CASE_1}`)).body)).toContain(`PMGT-2027-001 · Quotes under review · Ana (A) · Compare and decide (comes in m3) · D2 17:00 · v${v} · gaps 3`);
+    expect(ribbonOf((await ana.get(`/cases/${CASE_1}`)).body)).toContain(`PMGT-2027-001 · Quotes under review · Ana (A) · Compare and decide · D2 17:00 · v${v} · gaps 3`);
   });
 
   it('Ana\'s page shows each blank as "GAP · not stated" (three times in C\'s block), "3 gaps: freight, insurance, tax", never as zero, and no total for Cara [instruction Task 6; Design "Buyer\'s quotes panel"; BLUEPRINT ch. 6]', async () => {
