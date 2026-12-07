@@ -49,7 +49,7 @@ All files are in `app/tests/acceptance/` unless a folder is named. Counts and da
 | T20 Operator | Metadata only | `m5-t20-operator` |
 | T21 Accessibility | Keyboard only, labels, 390 px | `tests/a11y/` (five files, browser) |
 | T22 Revocation mid-session | Takes effect on the next request | `t22-revocation` |
-| T23 Currency / price basis | A different one is refused | `m2-t6-units`, `m2-extra-checks` |
+| T23 Currency / price basis | A different one is refused | `m2-t6-units` |
 | T24 Blocked reasons | Superseded, returned, withdrawn: refused with the reason | `m3-t24-blocked-reasons`, `m4-gates` |
 | T25, T26 Eligibility, invite rules | Suspended supplier; approved orgs only; one invitation; D never visible | `m2-t25-t26-eligibility` |
 | Further | Versions, one-time keys, one audit + one event per step, limits, pages | the `-extra-checks`, `m4-room-open-effects`, `m5-audit-pages`, `m5-draft-rules`, `m5-explain-pause-db`, `m5-refused-posts` files; `tests/engine/` smoke tests |
