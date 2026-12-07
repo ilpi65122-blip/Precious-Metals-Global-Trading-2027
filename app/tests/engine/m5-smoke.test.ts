@@ -20,7 +20,6 @@ describe('m5 smoke: JARVIS (simulated)', () => {
       await t.jarvis.tick();
       const j = (await ana.get(`/api/cases/${C}/jarvis`)).json().jarvis;
       const ex = j.tasks.find((x: any) => x.kind === 'comparison_explanation');
-      console.log(JSON.stringify(j.tasks.map((x: any) => [x.title, x.status, x.lines.map((l: any) => `${l.text} [${l.cites}]`), x.drafts]), null, 1));
       expect(ex.status).toBe('current');
       expect(ex.drafts).toHaveLength(1);
       // Suppliers: own completeness check only; never the explanation.

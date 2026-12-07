@@ -580,7 +580,10 @@ Status of a task (computed, never stored): `current`; `out of date` (explanation
 live set; revision tasks: that revision is no longer the current one of a live quote); `closed` (the request is no
 longer open). A **draft** has a named `reviewer` (the buyer who asked) and is addressed to the person who submitted the
 revision; stored status `pending`, `approved`, `rejected`, `blocked`; shown as `superseded` while pending if its
-revision is no longer current and under review or the request is closed. A decided draft is final. The person a draft
+revision is no longer current and under review or the request is closed. A decided draft is final. (After a
+correction requested by hand the explanation stays `current`, because the returned quote is still in the live set,
+while its draft shows `superseded`.) `can.askJarvis` and `can.decideDraft` say only that the person may use these
+actions in the case's state; the ask form is shown only with a current review that was not asked yet. The person a draft
 is addressed to never reads the draft: they see the correction request and a notification preview.
 
 Sample story (6.5), after Ana's review S-1 and "Ask JARVIS": the explanation's lines are
@@ -630,11 +633,12 @@ cookie gives nothing on `/jarvis-api` (401).
   `deadline` or `none`. A context holds only what the task's reader may read on that case: figures of the cited
   revisions, gaps, deadlines, the request number, supplier letters. It never holds room messages, agenda items, private
   notes, correction reasons, names of people, another case, or (for a `quote` context) anything of another supplier.
-- `POST /jarvis-api/tasks` `{ eventSeq, kind, lines, drafts? }` → `{ taskId, created, drafts }`. The **server** decides
+- `POST /jarvis-api/tasks` `{ eventSeq, kind, lines, drafts? }` → `{ taskId, created, drafts }`. A draft is
+  `{ cite: "C r1", body }` (body 1–500 characters; only with a `comparison_explanation`). The **server** decides
   who the task is for and what it is about, from the event. 422 when: the kind does not belong to that event; lines are
   not 1 to 12 items of 1–400 characters; a line has no citation or one outside `context.cites`; a line or draft holds a
   ranking or advice word; a draft is not about a quote with gaps, current and under review, in that snapshot. Each 422
-  adds one to the "refused posts" count. Unknown event → 404; paused → 409. The same task again → 200 with
+  adds one to the "refused posts" count (a 404 or 409 does not). Unknown event → 404; paused → 409. The same task again → 200 with
   `created: false` and nothing new. A created task has one audit event `jarvis.task.proposed` (actor: the system; kind
   and counts only).
 - `POST /jarvis-api/events/:seq/ack` → `{ acked: true }`; paused → 409; unknown → 404. A crash after a task was saved
@@ -649,7 +653,9 @@ cookie gives nothing on `/jarvis-api` (401).
   `jv-draft` with `data-status`. A pending draft has a text field, "Approve and request correction as Ardent Vale
   Bullion (A)" and "Reject this draft".
 - Supplier's case page: the panel "JARVIS · your completeness check" with the supplier's own tasks only.
-- Desk: `data-testid="jv-queue"` "2 for you (1 explanation, 1 correction draft) · JARVIS: online" and `previews`.
+- Desk: `data-testid="jv-queue"`, in the sample story after Ana's ask: "3 for you (1 explanation, 1 revision comparison,
+  1 correction draft) · JARVIS: online", and `previews`. Pages word the states "online", "offline (the worker program is
+  not running)" and "paused by the operator".
 - Control tower: `data-testid="jv-health"` "JARVIS: online · events behind 0 · drafts pending 1 · refused posts 0 ·
   tasks written 6", and "Pause JARVIS" / "Resume JARVIS".
 - Form routes (303 back to the page with the result or the refusal): `POST /cases/:id/jarvis/explain`
