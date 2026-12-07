@@ -93,10 +93,10 @@ Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a rea
 
 1. **Priya Ops**: **Reset the demo to the seed**, then **Load the sample story** (clock `D1 11:30`; Ben has r2, Cara has
    r1 with three blanks).
-2. **Ana Buyer**: open `PMGT-2027-001`. The panel **Compare quotes** shows one column per supplier, Quillstone (B) then
-   Velmora (C), always in letter order: never sorted by price, no "best". Quillstone: "Known total 49,870.20 SYN, goods +
+2. **Ana Buyer**: open `PMGT-2027-001`. The panel **Comparison** shows one column per supplier, Quillstone (B) then
+   Velmora (C), always in letter order: never sorted by price, no "best". Quillstone: "Known total 49,870.20 SYN goods +
    freight". Velmora: three "GAP · not stated" and "cannot total (3 gaps)". Below it: "Not reviewed yet."
-3. Click **Mark this comparison as reviewed**: "Reviewed as S-1 at D1 11:30 · current".
+3. Click **Mark this comparison as reviewed as Ardent Vale Bullion (A)**: "Reviewed as S-1 at D1 11:30 · current".
 4. **Ben Seller**: change Unit price to `49.75`, submit revision 3. **Ana**: "A quote changed since you reviewed it. S-1
    (D1 11:30) is out of date." Click the review button again: "Reviewed as S-2 at D1 11:30 · current".
 5. **Ana**: in Velmora's column type the reason `Please state freight, insurance and tax status.` and click **Request
@@ -109,9 +109,13 @@ Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a rea
    shows "Known total 49,790.30 SYN" and, under History, "r1 returned for correction".
 8. **Privacy and the window**: as **Ben** you see nothing of Velmora's correction or its reason, and no comparison;
    `http://localhost:3027/api/cases/PMGT-2027-001/comparison` answers "Not found" for everyone but Ana. To see the
-   window: repeat steps 1 and 5, then as Priya move the clock past `D2 17:00` (the quote deadline): Ben can no longer
-   revise ("Quote deadline passed"), but Cara's answer to the correction is still accepted until `D4 17:00` as long as
-   her quote is valid; after that the case is "Expired".
+   window: repeat step 1, then as Ana return **Quillstone's** quote (valid until `D3 17:00`) with a reason. As Priya
+   move the clock to after `D2 17:00` (the quote deadline). Ben can still answer the correction with a new revision
+   until `D4 17:00`; without an open correction the page says "Quote deadline passed: no free revision." (Velmora's
+   first quote is valid only until `D2 12:00`: after that it reads "Validity ended at D2 12:00. An expired quote is
+   final.", also with an open correction.) After `D4 17:00` the case is "Expired".
+   A supplier who posts one of Ana's two actions by hand gets "You do not have permission for this action" and nothing
+   changes.
 
 Not built yet, and said so on the screens: opening a discussion on a quote and the room (m4), JARVIS explanations and
 drafts (m5), editing a published request, notification previews. No message is sent to anyone: a correction request

@@ -58,9 +58,13 @@ m2 walk, section 4b the m3 walk; one try covers both.
 |---|---|
 | All m3, m2 and m1 tests pass on PGlite | yes: 949 / 949, plus 7 / 7 browser tests (T21) |
 | Same suite on PostgreSQL 16 | yes: 949 / 949 (T21 not run on PostgreSQL: it tests the screens) |
-| Fresh copy, `npm install`, `npm run demo`; Task 1–8 walked at 1440 × 900 and 390 × 844 | CHECKER_LINE |
+| Fresh copy, `npm install`, `npm run demo`; Task 1–8 walked at 1440 × 900 and 390 × 844 | yes (checker, headless Chromium), except the guide's step 8, which named the wrong supplier for the window; the guide is corrected, the app was right |
 | Direct writes to business tables outside `workflow.apply` | 0 |
 | m4–m6 not built or shown as built | yes |
 | Geo tried it on the PC and said yes | not yet (m2 first) |
+
+Checker round 1: all six checks yes. Corrected in the setup guide: step 8 (Velmora's first quote expires at D2 12:00, so
+the window is shown with Quillstone), the panel title "Comparison", the full button text. No second checker round: the
+changes are guide text only.
 
 PDF snapshots in `Precious-Metals-Global-Trading-2027/References/` were not used for this job.
