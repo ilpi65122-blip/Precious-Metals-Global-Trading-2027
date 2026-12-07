@@ -1,7 +1,45 @@
-# Test results (m1 Spine + m2 Requests and quotes + m3 Compare and correct + m4 Discussion room)
+# Test results (m1 Spine + m2 Requests and quotes + m3 Compare and correct + m4 Discussion room + m5 JARVIS (simulated))
 
 SYNTHETIC DEMO. Date of the m2 runs: **5 December 2026**. Where: the Claude cloud session (Linux, Node.js v22,
 PostgreSQL 16), not Geo's Windows PC.
+
+## m5 (review branch `m5-jarvis-simulated`, not on `main`)
+
+Date of the m5 runs: **7 December 2026**, the Claude cloud session (Linux, Node.js v22, PostgreSQL 16), not Geo's Windows PC.
+
+| File | Test (design review part 5; job file m5) | Tests | PGlite (`npm test`) | PostgreSQL 16 (`npm run test:pg`) |
+|---|---|---|---|---|
+| `acceptance/m5-t8-citations.test.ts` | **T8** every line cited, only with citations the server gave; out of date / closed | 29 | 29 passed | 29 passed |
+| `acceptance/m5-t9-t15-worker.test.ts` | **T9 / T15** (JARVIS part) each event answered once, also after a crash before the acknowledgement | 17 | 17 passed | 17 passed |
+| `acceptance/m5-t16-isolation.test.ts` | **T16** the worker: token only, three routes, nothing else; no database access | 49 | 49 passed | 49 passed |
+| `acceptance/m5-t17-paused.test.ts` | **T17** the whole demo story by hand while JARVIS is paused; the ask waits | 24 | 24 passed | 24 passed |
+| `acceptance/m5-t20-operator.test.ts` | **T20** the operator sees counts only; pause and resume | 38 | 38 passed | 38 passed |
+| `acceptance/m5-t1-privacy.test.ts` | **T1** (JARVIS part) no explanation, draft or foreign fact for a supplier or outsider | 51 | 51 passed | 51 passed |
+| `acceptance/m5-t3-draft-blocked.test.ts` | **T3** pending drafts are blocked when the addressed person lost access | 36 | 36 passed | 36 passed |
+| `acceptance/m5-t13-transitions.test.ts` | **T13** (m5 rows) allowed + denied per persona for the five new actions | 63 | 63 passed | 63 passed |
+| `acceptance/m5-t14-atomicity.test.ts` | **T14** (m5 rows) injected failure in ask, approve, reject, pause | 8 | 8 passed | 8 passed |
+| `acceptance/m5-draft-rules.test.ts` | Drafts: edit, approve, reject, decided once, superseded, limits | 57 | 57 passed | 57 passed |
+| `acceptance/m5-explain-pause-db.test.ts` | Ask and pause rules; append-only and reviewer-only at the database level | 55 | 55 passed | 55 passed |
+| `acceptance/m5-refused-posts.test.ts` | Posts the server refuses (no citation, foreign citation, ranking or advice word, wrong kind) | 49 | 49 passed | 49 passed |
+| `acceptance/m5-audit-pages.test.ts` | One audit + one outbox per step, without texts; pages and form routes | 23 | 23 passed | 23 passed |
+| `engine/m5-smoke.test.ts` | Ask, explain, draft, approve through the engine and the worker loop (main session) | 1 | 1 passed | 1 passed |
+| m1 to m4 files (below), rerun | everything below | 1236 | 1236 passed | 1236 passed |
+| `a11y/t21-m5-jarvis.spec.ts` + the four earlier T21 files | **T21** keyboard only; m5: panel, ask, draft, approve, tower switch at 1440 × 900 and 390 × 844 | 11 | 11 passed (PGlite) | not run on PostgreSQL |
+| **Total** | | **1747** | **1747 passed, 0 failed, 0 not run** | **1736 passed, 0 failed, 11 not run (T21)** |
+
+The m5 acceptance tests were written by the test-writer helper from `app/docs/api-contract.md` section 9 and the design
+review, not from the code. Its run found no fault in the app and six gaps in the contract, now closed in the contract.
+
+Earlier tests changed because m5 changes what they tested: `m3-extra-checks.test.ts` (the case page now carries the
+"SIMULATED JARVIS" panel; the list of actions has the JARVIS ones) and `m4-room-open-effects.test.ts` (`can{}` has the
+two new fields `askJarvis` and `decideDraft`).
+
+Not tested, and why: a pending draft blocked because the supplier's own admin revoked the member (Velmora (C) has no
+admin persona; blocking is tested through suspension and a revoked invitation); a second buyer deciding another
+buyer's draft through the pages (no second buyer persona; tested at the database level). In the tests the worker's
+loop runs inside the test process over HTTP; the separate process was checked by hand by the checker helper.
+
+**Not run yet:** anything of m5 on Windows.
 
 ## m4 (on `main`)
 

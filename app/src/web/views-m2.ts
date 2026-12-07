@@ -68,7 +68,7 @@ function requestForm(ctx: PageCtx, c: CaseView, req: BuyerRequest, posted?: Post
       <button type="submit" name="do" value="save" class="ghost">Save draft</button>
       <button type="submit" name="do" value="publish">Publish to <span data-invite-count>${ticks.length}</span> suppliers as ${a.orgName} (${a.orgLetter})</button>
     </div>
-    <p class="note">Publishing is final for this build: a published request cannot be edited (replacing a request, "supersede", is not built yet). No message is sent to anyone: notification previews are not built in m2.</p>
+    <p class="note">Publishing is final for this build: a published request cannot be edited (replacing a request, "supersede", is not built yet). No message is sent to anyone: a supplier sees the invitation on its own desk.</p>
   </form>
   <section class="card preview" aria-labelledby="h-preview"><h2 id="h-preview">Preview as supplier</h2>
     <p class="note">Lot, delivery, deadlines. Never the invite list.</p>
@@ -164,7 +164,7 @@ function publishedRequest(ctx: PageCtx, c: CaseView, can: CaseCan, req: BuyerReq
       <p class="note">Published ${r.publishedAt}. Read-only: a published request cannot be edited in this build (replacing it, "supersede", is not built yet).</p>
       ${lotFacts(r)}</section>
     <section class="card" aria-labelledby="h-inv"><h2 id="h-inv">Invitations</h2>
-      <p class="note">Only you see this list. Each supplier sees only its own invitation. No message was sent: notification previews are not built in m2.</p>
+      <p class="note">Only you see this list. Each supplier sees only its own invitation. No message was sent: each supplier sees the invitation on its own desk.</p>
       <ul class="invites">${req.invitations.map((i) => html`<li><span class="crest ${i.letter}" aria-hidden="true">${i.letter}</span> ${i.supplier} <span class="chip ${i.status === 'revoked' ? 'never' : 'next'}">${i.status}</span></li>`)}</ul>
       ${can.invite && r.beforeDeadline && more.length ? html`<form method="post" action="/cases/${c.id}/invitations" class="inline-form">
         <input type="hidden" name="expectedVersion" value="${c.version}">

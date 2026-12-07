@@ -21,7 +21,7 @@ function task(c: CaseView, t: JarvisTask, can: CaseCan | null, me: string): Safe
         <form method="post" action="/cases/${c.id}/jarvis/drafts/${d.id}/approve" class="jv-form">
           <input type="hidden" name="expectedVersion" value="${c.version}">
           <label for="jd-${d.id}">Text to ${d.to} (you can edit it; 1 to 500 characters)</label>
-          <textarea id="jd-${d.id}" name="body" rows="3" required maxlength="500">${d.body}</textarea>
+          <textarea id="jd-${d.id}" name="body" rows="4" required maxlength="500">${d.body}</textarea>
           <p class="note">Reviewer: you. Approving requests the correction through the normal rule (the same as "Request missing information") and shows ${d.to} your text as the reason. Nothing is sent outside the demo.</p>
           <div class="actions"><button type="submit">Approve and request correction as ${me}</button>
             <button type="submit" class="ghost" formaction="/cases/${c.id}/jarvis/drafts/${d.id}/reject" formnovalidate>Reject this draft</button></div></form>`

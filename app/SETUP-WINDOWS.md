@@ -51,7 +51,7 @@ It creates the database if needed (`app\.pglite\`), applies the migrations, writ
 When it prints `Open http://localhost:3027`, open **http://localhost:3027** in your browser.
 Leave PowerShell open while you use the demo.
 
-`npm run demo` also starts **JARVIS (simulated)** as a second program (it prints `JARVIS (simulated) worker started`).
+`npm run demo` also starts **JARVIS (simulated)** as a second program (it prints a line that starts `JARVIS worker (simulated, rule-based)`).
 JARVIS is rule-based: no AI model, no paid service, nothing sent anywhere. It talks to the demo only over
 `http://localhost:3027/jarvis-api` with a token made new at each start, and has no database access. To run the demo
 without it: `$env:PMGT_JARVIS = "off"; npm run demo`. To run it by hand in a second PowerShell, set the same
@@ -155,7 +155,7 @@ page says "Supplier organization not active" (a submit posted by hand is refused
    tower shows `JARVIS: online · events behind 0 · drafts pending 0 · refused posts 0 · tasks written 5`.
 2. **Ana Buyer**: the desk shows "JARVIS queue: 1 for you (1 revision comparison)". Open `PMGT-2027-001`. The JARVIS
    panel says `SYNTHETIC DEMO · SIMULATED JARVIS · rule-based · not advice`, shows "Revision comparison · B r1 → r2"
-   with its citation, and "To ask JARVIS for an explanation, mark the comparison as reviewed first".
+   with its citation and a "Deadline watch" for the request (not counted in the queue line), and "To ask JARVIS for an explanation, mark the comparison as reviewed first".
 3. Click **Mark this comparison as reviewed as Ardent Vale Bullion (A)**, then **Ask JARVIS to explain S-1 as Ardent
    Vale Bullion (A)**. Reload after a moment: six lines, each with its citations (same basis; C's goods total 99.90
    lower; "C left freight, insurance and tax status blank: 3 gaps."; B's known total 49,870.20 and the 219.90
