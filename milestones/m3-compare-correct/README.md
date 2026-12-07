@@ -4,14 +4,13 @@ SYNTHETIC DEMO. The job file is [`instruction.md`](instruction.md) in this folde
 approved design review, because the job was started early. Design followed:
 [`milestones/m0-demo-design/DESIGN-REVIEW.md`](../m0-demo-design/DESIGN-REVIEW.md) (v2, approved 5 Dec 2026).
 
-Status: **built and checked in the cloud session; on the review branch `m3-compare-correct`; not on `main`.**
-m3 was started on Geo's "go" of 7 Dec 2026, before the yes on m2. It sits on top of `m2-rfq-quotes`, which still waits
-for Geo's try and yes. If Geo changes m2, the change is made there and this branch is rebuilt on top.
+Status: **finished and on `main`** (owner's yes on 7 Dec 2026, together with m2). Built and checked in the cloud
+session; no try on the owner's Windows PC was reported. m3 was started on Geo's "go" of 7 Dec 2026, before the yes on m2.
 "The JARVIS comparison" in the chat was read as this step of the approved build plan (the comparison). JARVIS itself
 (explanations, drafts) is m5 and is not built; the screen says "Ask JARVIS to explain comes in m5".
 
 ## How to start it
-See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git fetch`, `git switch m3-compare-correct`,
+See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git switch main`,
 `git pull`, `cd app`, `npm install`, `npm run demo:reset`, `npm run demo`, open http://localhost:3027. Section 4 is the
 m2 walk, section 4b the m3 walk; one try covers both.
 
@@ -61,7 +60,7 @@ m2 walk, section 4b the m3 walk; one try covers both.
 | Fresh copy, `npm install`, `npm run demo`; Task 1–8 walked at 1440 × 900 and 390 × 844 | yes (checker, headless Chromium), except the guide's step 8, which named the wrong supplier for the window; the guide is corrected, the app was right |
 | Direct writes to business tables outside `workflow.apply` | 0 |
 | m4–m6 not built or shown as built | yes |
-| Geo tried it on the PC and said yes | not yet (m2 first) |
+| Geo tried it on the PC and said yes | yes said on 7 Dec 2026; a try on the PC was not reported |
 
 Checker round 1: all six checks yes. Corrected in the setup guide: step 8 (Velmora's first quote expires at D2 12:00, so
 the window is shown with Quillstone), the panel title "Comparison", the full button text. No second checker round: the

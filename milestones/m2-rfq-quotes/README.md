@@ -1,14 +1,13 @@
 # Job m2 "Requests and quotes" — results
 
-SYNTHETIC DEMO. The prompt file for this job is [`instruction.md`](../../instruction.md) at the top of the repo until the
-owner's yes; then it moves here with "Result" and "What was decided" filled in. Design followed:
+SYNTHETIC DEMO. The prompt file for this job is [`instruction.md`](instruction.md) in this folder. Design followed:
 [`milestones/m0-demo-design/DESIGN-REVIEW.md`](../m0-demo-design/DESIGN-REVIEW.md) (v2, approved 5 Dec 2026).
 
-Status: **built and checked in the cloud session; on the review branch `m2-rfq-quotes`; not on `main`.** Waiting for
-Geo's try on the Windows PC and the yes.
+Status: **finished and on `main`** (owner's yes on 7 Dec 2026, together with m3). Built and checked in the cloud
+session; no try on the owner's Windows PC was reported.
 
 ## How to start it
-See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git fetch`, `git switch m2-rfq-quotes`,
+See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShell: `git switch main`,
 `git pull`, `cd app`, `npm install`, `npm run demo:reset`, `npm run demo`, open http://localhost:3027.
 
 ## Per increment: journey, permissions, data, failures, tests, rollback
@@ -65,7 +64,7 @@ See [`app/SETUP-WINDOWS.md`](../../app/SETUP-WINDOWS.md). In short, in PowerShel
 | `npm install` and `npm run demo` from a fresh copy; Task 1–10 walked at 1440 × 900 and 390 × 844 | yes (checker, headless Chromium; the built-in browser pane cannot reach a cloud session's localhost) |
 | Direct writes to business tables outside `workflow.apply` | 0 (the sample loader writes one audit row for itself; each story step goes through the engine) |
 | m3–m6 not built or shown as built | yes |
-| Geo tried it on the PC and said yes | not yet |
+| Geo tried it on the PC and said yes | yes said on 7 Dec 2026; a try on the PC was not reported |
 
 Checker round 1: all six checks yes, with small points. Fixed: start banner said "m1"; revision history had no "SYN" (now a caption above it, the lines keep the sketch's wording);
 setup step 0 order; the contract's check order for a stale version. Left open (noted for a later job): the sticky header is

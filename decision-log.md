@@ -23,6 +23,7 @@ and the choice it supersedes.
 | D-4 | Me | 2026-12-05 | Bolder look now, "like Diesel but more unique and spontaneous": dark background, motion, a richer public site. The m1 light look was "very basic". | Demo design | My answers in the project chat, 5 Dec 13:13–13:14 | A9 (light theme) |
 | D-5 | Me | 2026-12-05 | Keep building the next steps (requests, quotes, comparison, room) alongside the design work. | Build jobs | The project chat, 5 Dec 13:20 | — |
 | H-5 | Me | 2026-12-05 | m1 Spine approved: tried once on my PC ("it opened"), then, after the redesign rounds (D-4, A36, A38), "Save m1 with the new look to main, and build m2 on top and continue". | Job m1 | The project chat, 5 Dec 13:12 and 21:07 | — |
+| H-6 | Me | 2026-12-07 | m2 Requests and quotes and m3 Compare and correct approved: "go" (start the comparison step while I try step two), then "yes" after the m3 report. I did not say whether I tried them on my PC. | Jobs m2, m3 | The project chat, 7 Dec 08:52 and 09:48 (Amsterdam) | — |
 
 Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed by the user".
 
@@ -113,8 +114,7 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | Product spec gaps: bar sizes, accepted refiners, serials, currency, region, delivery terms, tax, insurance, quote firmness | Me | Real lots beyond the synthetic example | DESIGN-REVIEW part 1, G2–G5 |
 | Legal effect (if any) of "Open discussion" | Me + counsel | Wording beyond the demo | `BLUEPRINT.md` ch. 4; DESIGN-REVIEW part 7 |
 | m1: revoking a member's case assignments (A28): **closed in m2**, T22 rerun and T3 (b) pass on both databases | Claude | — | `app/tests/RESULTS.md` |
-| m2: not run on my Windows PC yet; "Decide-by passed" unreachable until m3; supersede and notification previews not built | Me / Claude | My yes on m2; m3 | `milestones/m2-rfq-quotes/README.md` |
-| m3: built on my "go" before my yes on m2; on branch `m3-compare-correct`, not on `main`; not run on my Windows PC. If I change m2, m3 is rebased on it | Me / Claude | My yes on m2, then on m3 | `milestones/m3-compare-correct/README.md` |
+| m2 and m3: approved (H-6) and on `main`, but not run on my Windows PC; supersede and notification previews not built; A53–A59 (Claude's m3 choices) not commented by me | Me | Nothing (approved); try when convenient | `milestones/m2-rfq-quotes/README.md`, `milestones/m3-compare-correct/README.md` |
 | m1: no CSRF token on forms (A33); needed before anything leaves localhost | Me | Any non-local use | m1 build |
 | m1: on my Windows PC only the start ran (port 3001); `npm test`, PostgreSQL tests and Playwright T21 not run there | Me | Nothing (m1 approved); rerun when convenient | `app/tests/RESULTS.md` |
 | Port 3000 clashes with the Diesel demo on my PC; m1 started on 3001 | Me | Convenience only | My try on 5 Dec |

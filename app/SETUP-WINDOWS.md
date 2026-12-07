@@ -8,14 +8,11 @@ All commands are for **PowerShell**. Lines starting with `#` are comments; do no
 In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
-git fetch
-git switch m3-compare-correct
+git switch main
 git pull
 ```
 
-`m3-compare-correct` is the review branch of job m3. It holds m2 as well (m3 is built on top of m2), so one try covers
-both; neither is on `main` until you say yes. To try m2 alone, use `git switch m2-rfq-quotes` instead and follow
-section 4 only. If an older demo is still running, stop it first (Ctrl+C).
+m1, m2 and m3 are on `main`. If an older demo is still running, stop it first (Ctrl+C).
 
 m2 and m3 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
 step 3, run this in `app`:

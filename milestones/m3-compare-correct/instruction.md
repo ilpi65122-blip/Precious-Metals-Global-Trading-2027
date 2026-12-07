@@ -1,3 +1,5 @@
+> **Finished job** (7 December 2026). m3 "Compare and correct" was approved by the owner ("yes", 7 Dec) and saved to `main` together with m2. No try on the owner's Windows PC was reported.
+
 # Instruction: Job m3, "Compare and correct" (a build: the third code job of the local demo)
 
 > **Draft job file, started early.** Geo said "go" on 7 Dec 2026 (project chat, 07:52 UTC) to start this step while
@@ -88,5 +90,25 @@ built. I tried it once on my PC and gave my yes (after my yes on m2).
   eight workspaces and 16 JARVIS specialists.
 
 ## Result
+- `app/`: m3 on top of m2: migration `004_compare_correct` (`comparison_snapshots`, `correction_requests`,
+  `outbox_events.buyer_only`), the live comparison with gaps, review snapshots with the "out of date" check, correction
+  requests with a reason, the supplier's answer until decide-by, the states "Correction requested" and "Revised quote
+  under review".
+- Tests (`app/tests/RESULTS.md`, 7 Dec 2026): PGlite 949 / 949 plus T21 7 / 7; PostgreSQL 16 949 / 949. Cloud session (Linux).
+- Helpers: the test writer wrote 255 acceptance tests from contract section 7; 6 failed on three real faults, all fixed
+  (a supplier could read the "comparison reviewed" event; two states were called final on the buyer's page). The
+  checker walked the m3 steps 1–8 from a fresh copy at both sizes: all six checks yes; one wrong step in the setup guide
+  was corrected (guide text only, so no second round).
+- Untested: anything of m3 on the owner's Windows PC; two refusal texts the API cannot reach (RESULTS.md).
+- This job file was written by Claude as a draft, not through `/write-prompt-file`, and never stood at the top of the
+  repo: the job was started on the owner's "go" before m2 was approved and was approved together with it.
+- Review branch `m3-compare-correct` (356cf7a … 1e35152) pushed before the yes; saved to `main` after it.
 
 ## What was decided
+- The owner's "go" (7 Dec 2026, 08:52 Amsterdam) started the job early; the owner's "yes" (7 Dec, 09:48) approved it
+  together with m2 (H-6). The owner did not say whether the demo was tried on the PC, and did not comment on Claude's
+  choices A53–A59; they stand as assumptions in `decision-log.md` and can be changed in a later job.
+- "The JARVIS comparison" was read as this step; JARVIS itself stays in m5.
+- Still open, not decided: pricing, commissions, legal obligations, launch jurisdictions, sealed bids versus "as
+  received", final roles of the eight workspaces and 16 JARVIS specialists.
+- Next job (owner's choice): m4 "Discussion room" from the build plan, prompt file via `/write-prompt-file`.

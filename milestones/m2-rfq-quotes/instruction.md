@@ -1,3 +1,5 @@
+> **Finished job** (7 December 2026). m2 "Requests and quotes" was approved by the owner ("yes", 7 Dec) and saved to `main` together with m3. No try on the owner's Windows PC was reported.
+
 # Instruction: Job m2, "Requests and quotes" (a build: the second code job of the local demo)
 
 Read this file first. You are a new Claude session. You have not seen the chat
@@ -335,5 +337,26 @@ instructions. It did not build the app. After it returns, `git status --short` m
      so a fresh session can see from this file alone that the work is done. -->
 
 ## Result
+- `app/`: m2 on top of m1: migration `003_rfq_quotes`, the request draft and publish, invitations, private quotes with
+  immutable revisions, gap rows, the revision window, revoke, withdraw, expiry by the demo clock, organization suspend
+  and reinstate, the sample story. Every write goes through `workflow.apply`.
+- Tests (`app/tests/RESULTS.md`): at the end of m2 (5 Dec 2026) PGlite 692 / 692 plus T21 5 / 5; PostgreSQL 16 692 / 692.
+  With m3 on top (7 Dec 2026): 949 / 949 on both, T21 7 / 7. All runs in the Claude cloud session (Linux).
+- Helpers: the test writer wrote 494 acceptance tests from the contract; 2 found real faults (a goods total rounding to
+  0.00 answered 500; `can.invite` true after the deadline), both fixed. The checker walked Task 1–10 from a fresh copy at
+  1440 × 900 and 390 × 844 with headless Chromium; its small points were fixed. A second checker round was replaced by
+  the main session's own full rerun.
+- Left open from the checker: the sticky header is tall on a phone and at 200 % zoom; cards fade in on scroll; the
+  per-step "sample" mark is in the database, not on a screen.
+- Untested: anything of m2 on the owner's Windows PC (no try was reported before the yes); PostgreSQL on Windows.
+- Done in a cloud session. Review branch `m2-rfq-quotes` (… 4976352) pushed before the yes; saved to `main` after it,
+  together with m3.
 
 ## What was decided
+- The owner said "yes" on 7 Dec 2026, 09:48 (Amsterdam), in answer to the m3 report, which said that one try covers
+  both steps and that step two still waited for the yes. Read as the yes on m2 and m3 (H-6). The owner did not say
+  whether the demo was tried on the PC.
+- New assumptions A39–A52 in `decision-log.md`.
+- Still open, not decided: pricing, commissions, legal obligations, launch jurisdictions, sealed bids versus "as
+  received", final roles of the eight workspaces and 16 JARVIS specialists.
+- Next: m3 "Compare and correct" was already built on the owner's "go" (see `milestones/m3-compare-correct/`).

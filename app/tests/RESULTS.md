@@ -37,7 +37,7 @@ Not tested, and why: the refusal texts "There is no quote to compare" and "Decid
 cannot be reached through the API (the state check answers first: contract 7.1); only the 409 is tested. "Decide-by
 passed" for the supplier's answer is reached and tested.
 
-**Not run yet:** anything of m3 on Windows.
+**Not run yet:** anything of m3 on Windows (the owner's yes of 7 Dec 2026 came without a reported try).
 
 ## m2 (branch `m2-rfq-quotes`)
 
