@@ -350,6 +350,12 @@ version / permission): revision id not on this case → 404; `Invitation revoked
 correction` (the quote already has an open correction: so a second request on the same revision is refused);
 `Withdrawn by the supplier`; `Quote expired`; `Decide-by passed`; then 422 for a missing or too long reason.
 `comparison.snapshot` with no live quote → 409 "There is no quote to compare".
+Two of these texts are safety nets that the API cannot reach today, because the state check comes first: with no live quote
+the case is back in `Request issued`, and at decide-by the sweep has set the case to `Expired`; both answer 409
+`invalid_state` "Not possible: the case is …". The texts stay for the day a state rule changes.
+The outbox event `comparison.reviewed` is marked `buyer_only`: only the buyer's organization reads it (row-level security
+and `GET /api/cases/:id/events`). A supplier never learns that a comparison was saved. `correction.requested` is read by
+the buyer and by that one supplier.
 Denied: suppliers on these two actions → 403 (they see the case but lack `rfq.manage`); everyone else → 404.
 
 G-Window for the supplier (adds to 6.3): at or after the quote deadline a free revision is `Quote deadline passed`; an answer
@@ -360,7 +366,7 @@ already expired the request). An expired quote stays final (`Quote expired`), al
 
 | Status | When | Responsible | Next action | Gaps |
 |---|---|---|---|---|
-| `Correction requested` | ≥ 1 live quote has an open correction | the person who submitted the returned revision, e.g. `Cara (C)` (the earliest open correction if several) | `Submit revised quote` | as 6.2 (the returned revision's open gaps still count) |
+| `Correction requested` | ≥ 1 live quote has an open correction | the person who submitted the returned revision, e.g. `Cara (C)` (the earliest open correction if several; at the same demo time, the supplier letter decides) | `Submit revised quote` | as 6.2 (the returned revision's open gaps still count) |
 | `Revised quote under review` | no open correction, and ≥ 1 live quote's current revision answers a correction | Ana (A) | `Compare and decide` | as 6.2 |
 | `Quotes under review` | live quotes, none of the above | Ana (A) | `Compare and decide` | as 6.2 |
 

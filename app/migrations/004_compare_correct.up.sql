@@ -62,3 +62,11 @@ ALTER TABLE correction_requests ENABLE ROW LEVEL SECURITY;
 CREATE POLICY comparison_snapshots_read ON comparison_snapshots FOR SELECT TO pmgt_app USING (app_is_buyer(case_id));
 CREATE POLICY correction_requests_read ON correction_requests FOR SELECT TO pmgt_app
   USING (app_is_buyer(case_id) OR (supplier_org_id = app_org() AND app_is_invited(case_id)));
+
+-- An event about the buyer's own review work (a saved comparison) is for the buyer's organization only:
+-- a supplier must not learn that the buyer compared, when, or how many quotes there were.
+ALTER TABLE outbox_events ADD COLUMN buyer_only boolean NOT NULL DEFAULT false;
+DROP POLICY outbox_read ON outbox_events;
+CREATE POLICY outbox_read ON outbox_events FOR SELECT TO pmgt_app
+  USING (case_id IS NOT NULL AND app_can_see_case(case_id)
+         AND (app_is_buyer(case_id) OR (NOT buyer_only AND (supplier_org_id IS NULL OR supplier_org_id = app_org()))));

@@ -187,8 +187,8 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       });
       faults.hit('after_change_before_outbox');
       await tx.query(
-        `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id) VALUES ($1, $2, $3, $4, $5, now_demo(), $6)`,
-        [def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload), change.supplierOrgId ?? null]);
+        `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id, buyer_only) VALUES ($1, $2, $3, $4, $5, now_demo(), $6, $7)`,
+        [def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload), change.supplierOrgId ?? null, def.buyerOnly === true]);
       // The expiry sweep's own events: one audit and one outbox event each, with the system ("demo clock") as the actor.
       for (const x of change.extras ?? []) {
         await audit(tx, {

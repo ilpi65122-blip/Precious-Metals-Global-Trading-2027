@@ -101,8 +101,8 @@ export async function recompute(tx: Tx, c: any): Promise<{ version: number; stat
     const returned = (await tx.query(
       `SELECT r.submitted_by FROM quotes q JOIN invitations i ON i.id = q.invitation_id
          JOIN quote_revisions r ON r.quote_id = q.id AND r.revision_no = q.current_revision_no
-         JOIN correction_requests cr ON cr.revision_id = r.id
-        WHERE q.case_id = $1 AND q.status = 'correction_requested' AND i.status <> 'revoked' ORDER BY cr.requested_at, cr.id LIMIT 1`, [c.id]))[0];
+         JOIN correction_requests cr ON cr.revision_id = r.id JOIN organizations o ON o.id = cr.supplier_org_id
+        WHERE q.case_id = $1 AND q.status = 'correction_requested' AND i.status <> 'revoked' ORDER BY cr.requested_at, o.letter, cr.id LIMIT 1`, [c.id]))[0];
     const answered = (await tx.query(
       `SELECT count(*)::int AS n FROM quotes q JOIN invitations i ON i.id = q.invitation_id
          JOIN quote_revisions p ON p.quote_id = q.id AND p.revision_no = q.current_revision_no - 1

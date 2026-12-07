@@ -1,4 +1,4 @@
-# Set up and try the demo on Windows (m1 Spine + m2 Requests and quotes)
+# Set up and try the demo on Windows (m1 Spine + m2 Requests and quotes + m3 Compare and correct)
 
 SYNTHETIC DEMO: every person, organization and case is fictional. Nothing is sent, no prices, no trades.
 All commands are for **PowerShell**. Lines starting with `#` are comments; do not type them.
@@ -9,14 +9,15 @@ In your main folder of the repo (the folder that holds `CLAUDE.md`):
 
 ```powershell
 git fetch
-git switch m2-rfq-quotes
+git switch m3-compare-correct
 git pull
 ```
 
-`m2-rfq-quotes` is the review branch of job m2 (not on `main` until you say yes). If the demo from m1 is still running,
-stop it first (Ctrl+C).
+`m3-compare-correct` is the review branch of job m3. It holds m2 as well (m3 is built on top of m2), so one try covers
+both; neither is on `main` until you say yes. To try m2 alone, use `git switch m2-rfq-quotes` instead and follow
+section 4 only. If an older demo is still running, stop it first (Ctrl+C).
 
-m2 adds database tables, so the demo database from m1 must be rebuilt once. After step 2 (`npm install`) and before
+m2 and m3 add database tables, so an older demo database must be rebuilt once. After step 2 (`npm install`) and before
 step 3, run this in `app`:
 
 ```powershell
@@ -72,7 +73,7 @@ Everything of m1 still works (public page, sign-in, organization console, contro
    blank (each says it "will show as a GAP to the buyer"). Submit: "3 gaps: freight, insurance, tax."
 6. **Ana**: the case page shows one block per supplier with its revisions. Velmora's blanks read "GAP · not stated" and
    "No total: this quote has gaps." The ribbon reads
-   `Quotes under review · Ana (A) · Compare and decide (comes in m3) · D2 17:00 · v6 · gaps 3`.
+   `Quotes under review · Ana (A) · Compare and decide · D2 17:00 · v6 · gaps 3`.
 7. **Privacy**: as Ben you see nothing of Velmora; as Cara nothing of Quillstone. As **Bo Finance** or **Dev Outsider**
    the desk says "No cases" and `http://localhost:3027/cases/PMGT-2027-001` says "Not found".
 8. **Ana**: in Velmora's block type a reason and click **Revoke invitation**. The block says "Invitation revoked" and the
@@ -88,8 +89,33 @@ Everything of m1 still works (public page, sign-in, organization console, contro
 Also on Priya's tower: **Organizations**. Suspend Quillstone Refining with a reason; Ben's submit is then refused with
 "Supplier organization not active", and Ana sees that on his block. Reinstate it the same way.
 
-Not built yet, and said so on the screens: the side-by-side comparison and corrections (m3), the discussion room (m4),
-JARVIS (m5), editing a published request, notification previews. No message is sent to anyone.
+## 4b. Walk through m3 (Task steps 1 to 8)
+
+1. **Priya Ops**: **Reset the demo to the seed**, then **Load the sample story** (clock `D1 11:30`; Ben has r2, Cara has
+   r1 with three blanks).
+2. **Ana Buyer**: open `PMGT-2027-001`. The panel **Compare quotes** shows one column per supplier, Quillstone (B) then
+   Velmora (C), always in letter order: never sorted by price, no "best". Quillstone: "Known total 49,870.20 SYN, goods +
+   freight". Velmora: three "GAP · not stated" and "cannot total (3 gaps)". Below it: "Not reviewed yet."
+3. Click **Mark this comparison as reviewed**: "Reviewed as S-1 at D1 11:30 · current".
+4. **Ben Seller**: change Unit price to `49.75`, submit revision 3. **Ana**: "A quote changed since you reviewed it. S-1
+   (D1 11:30) is out of date." Click the review button again: "Reviewed as S-2 at D1 11:30 · current".
+5. **Ana**: in Velmora's column type the reason `Please state freight, insurance and tax status.` and click **Request
+   missing information from Velmora Metals (C)**. The ribbon reads
+   `PMGT-2027-001 · Correction requested · Cara (C) · Submit revised quote · D2 17:00 · v9 · gaps 3`.
+6. **Cara Seller**: the ribbon reads `Correction requested · Cara (you) · Submit revised quote · D4 17:00`; the page shows
+   the buyer's reason and "Your r1 is kept as submitted (returned, not selectable)." Fill in Freight `140.00`, Insurance
+   `in freight`, Tax status `excluded`, Valid until `D3 17:00`, submit revision 2.
+7. **Ana**: `Revised quote under review · Ana (A) · Compare and decide · D2 17:00 · v10 · gaps 0`. Velmora's column now
+   shows "Known total 49,790.30 SYN" and, under History, "r1 returned for correction".
+8. **Privacy and the window**: as **Ben** you see nothing of Velmora's correction or its reason, and no comparison;
+   `http://localhost:3027/api/cases/PMGT-2027-001/comparison` answers "Not found" for everyone but Ana. To see the
+   window: repeat steps 1 and 5, then as Priya move the clock past `D2 17:00` (the quote deadline): Ben can no longer
+   revise ("Quote deadline passed"), but Cara's answer to the correction is still accepted until `D4 17:00` as long as
+   her quote is valid; after that the case is "Expired".
+
+Not built yet, and said so on the screens: opening a discussion on a quote and the room (m4), JARVIS explanations and
+drafts (m5), editing a published request, notification previews. No message is sent to anyone: a correction request
+is a row in the demo database that the supplier sees on their own page.
 
 ## 5. Reset from PowerShell
 
@@ -155,6 +181,6 @@ To see which program holds port 3027: `Get-NetTCPConnection -LocalPort 3027 | Se
   PowerShell window, or close that window, then start again. `npm run demo:reset` also needs the demo stopped.
 - The demo crashes at start with `RuntimeError: Aborted()`: the local database is damaged. Delete the folder `app\.pglite`
   and run `npm run demo` again (this resets the demo to the seed).
-- "relation … does not exist" or an error right after switching branches: the database is from m1. Stop the demo, run
+- "relation … does not exist" or an error right after switching branches: the database is from an earlier job. Stop the demo, run
   `npm run demo:reset`, start again.
 - Undo everything: delete `app\.pglite`, then `git switch main`.

@@ -1,7 +1,43 @@
-# Test results (m1 Spine + m2 Requests and quotes)
+# Test results (m1 Spine + m2 Requests and quotes + m3 Compare and correct)
 
 SYNTHETIC DEMO. Date of the m2 runs: **5 December 2026**. Where: the Claude cloud session (Linux, Node.js v22,
 PostgreSQL 16), not Geo's Windows PC.
+
+## m3 (branch `m3-compare-correct`, on top of m2)
+
+Date of the m3 runs: **7 December 2026**, same place (cloud session, Linux, Node.js v22, PostgreSQL 16).
+
+| File | Test (design review part 5; job file m3 "Output") | Tests | PGlite (`npm test`) | PostgreSQL 16 (`npm run test:pg`) |
+|---|---|---|---|---|
+| `acceptance/m3-t7-gap.test.ts` | **T7** a blank is a gap, never zero; no total with a gap; exact totals 49870.20 and 49790.30; no ranking words or keys; columns in letter order | 22 | 22 passed | 22 passed |
+| `acceptance/m3-t9-correction-loop.test.ts` | **T9** correction loop (the JARVIS revision comparison of T9 is m5: not built, no test) | 32 | 32 passed | 32 passed |
+| `acceptance/m3-t18-stale-snapshot.test.ts` | **T18** (m3 part) snapshot S-1, same set saved once, stale after revise / withdraw / revoke / expiry, immutable | 20 | 20 passed | 20 passed |
+| `acceptance/m3-t24-blocked-reasons.test.ts` | **T24** (m3 part) each refusal of a correction with its text, and the matching "Selectable" text | 14 | 14 passed | 14 passed |
+| `acceptance/m3-t10-correction-window.test.ts` | **T10** (m3 rows) answer to a correction after the quote deadline, until decide-by | 17 | 17 passed | 17 passed |
+| `acceptance/m3-t1-privacy.test.ts` | **T1** (m3 rows) comparison, snapshots, corrections and reasons hidden from the other supplier, outsiders and the operator (routes, direct ids, row-level security) | 63 | 63 passed | 63 passed |
+| `acceptance/m3-t13-transitions.test.ts` | **T13** (m3 rows) allowed + denied per persona for the two new actions; buttons match `can{}` | 43 | 43 passed | 43 passed |
+| `acceptance/m3-t14-atomicity.test.ts` | **T14** (m3 rows) injected failure in snapshot and correction | 9 | 9 passed | 9 passed |
+| `acceptance/m3-extra-checks.test.ts` | Stale version, idempotency, one audit + one outbox per success, denied audit, form routes, sample story | 35 | 35 passed | 35 passed |
+| `engine/m3-smoke.test.ts` | Loop and window through the engine (main session) | 2 | 2 passed | 2 passed |
+| m1 and m2 files (below), rerun | everything below | 692 | 692 passed | 692 passed |
+| `a11y/t21-m3-compare.spec.ts` + the two earlier T21 files | **T21** keyboard only; m3: comparison and correction form at 1440 × 900 and 390 × 844 | 7 | 7 passed (PGlite) | not run on PostgreSQL (T21 checks the screens) |
+| **Total** | | **956** | **956 passed, 0 failed, 0 not run** | **949 passed, 0 failed, 7 not run (T21)** |
+
+The m3 acceptance tests were written by the test-writer helper from `app/docs/api-contract.md` section 7 and the design
+review, not from the code. Its first run: 249 of 255 passed and 6 found three real faults, all fixed and rerun:
+(1) a supplier could read the outbox event "comparison reviewed" (type, time, number of quotes compared) through
+row-level security and the events route: the event is now marked buyer-only (4 tests); (2) and (3) the buyer's page
+called "Correction requested" and "Revised quote under review" a final state (2 tests).
+
+m2 tests changed because m3 changes the rule they tested: the next action is `Compare and decide` (was
+`Compare and decide (comes in m3)`) in `m2-t10-revision-window.test.ts` and `m2-extra-checks.test.ts`; three `can{}`
+comparisons in `m2-t13-transitions.test.ts` are "contains" instead of "equals" (m3 adds two flags).
+
+Not tested, and why: the refusal texts "There is no quote to compare" and "Decide-by passed" for a correction request
+cannot be reached through the API (the state check answers first: contract 7.1); only the 409 is tested. "Decide-by
+passed" for the supplier's answer is reached and tested.
+
+**Not run yet:** anything of m3 on Windows.
 
 ## m2 (branch `m2-rfq-quotes`)
 

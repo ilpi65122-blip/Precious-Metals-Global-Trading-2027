@@ -16,6 +16,8 @@ export interface ActionDef {
   from?: string[];
   versioned: boolean;
   outbox?: string;
+  /** The outbox event is readable by the buyer's organization only (m3: the buyer's own review work). */
+  buyerOnly?: boolean;
   viaEngine: boolean;
 }
 
@@ -34,7 +36,7 @@ export const ACTIONS: Record<string, ActionDef> = {
   'invitation.revoke': { name: 'invitation.revoke', target: 'case', needs: { assignment: 'rfq.manage' }, from: OPEN_STATES, versioned: true, outbox: 'invitation.revoked', viaEngine: true },
   'rfq.cancel': { name: 'rfq.cancel', target: 'case', needs: { assignment: 'rfq.manage' }, from: OPEN_STATES, versioned: true, outbox: 'rfq.cancelled', viaEngine: true },
   // m3: the buyer records what she compared, and returns a quote to its supplier with a reason (design review 3.3, 4.2).
-  'comparison.snapshot': { name: 'comparison.snapshot', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'comparison.reviewed', viaEngine: true },
+  'comparison.snapshot': { name: 'comparison.snapshot', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'comparison.reviewed', buyerOnly: true, viaEngine: true },
   'correction.request': { name: 'correction.request', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'correction.requested', viaEngine: true },
   // Supplier actions lock the case, then the supplier's own invitation; expectedVersion is the invitation's version.
   'quote.submit': { name: 'quote.submit', target: 'invitation', needs: { assignment: 'quote.submit' }, versioned: true, outbox: 'quote.submitted', viaEngine: true },

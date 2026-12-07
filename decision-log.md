@@ -95,6 +95,13 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | A50 | Claude | 2026-12-05 | A unit price whose goods total rounds to 0.00 is refused (422) | m2 | Test writer finding |
 | A51 | Claude | 2026-12-05 | Request numbers are `RFQ-NNNN`, from the case number (one request per case, D-1) | m2 | Design review 3.4 |
 | A52 | Claude | 2026-12-05 | Organization names stay readable to every signed-in trading member (the directory); what is private is who is invited and what they quote | m2 | BLUEPRINT ch. 3 |
+| A53 | Claude | 2026-12-07 | m3 was started before my yes on m2, on Geo's "go" (7 Dec, to save time). It lives on its own branch `m3-compare-correct` on top of `m2-rfq-quotes`; its job file stays in `milestones/m3-compare-correct/` until m2 is closed. "The JARVIS comparison" was read as build-plan step m3 (the comparison); JARVIS itself stays in m5 | m3 | Chat 7 Dec; design review part 6 |
+| A54 | Claude | 2026-12-07 | The comparison is live (always the current revisions); "Mark this comparison as reviewed" saves an immutable snapshot `S-n` of exactly that set. The same set is saved once. "Current" is computed, not stored: any revision, withdrawal, revocation or expiry makes it "out of date" | m3 | Design review 3.3 G-Freshness, 4.2 |
+| A55 | Claude | 2026-12-07 | A correction can be requested on any current, valid quote (with or without gaps), once per revision, with a reason of 1 to 500 characters. The returned revision is kept unchanged and is not selectable; its gaps still count until the next revision | m3 | Design review 3.4 "Correction loop", 4.3 |
+| A56 | Claude | 2026-12-07 | Status precedence: any open correction → "Correction requested" (responsible: the person who submitted the earliest returned revision; same time → supplier letter); else any answered correction → "Revised quote under review"; else "Quotes under review". "Revised quote under review" stays until a later job changes the state | m3 | Design review 4.2 |
+| A57 | Claude | 2026-12-07 | An answer to a correction is accepted after the quote deadline, until decide-by, while the quote is valid (extends A11). The supplier's ribbon then shows decide-by as the deadline | m3 | Design review 3.3 G-Window |
+| A58 | Claude | 2026-12-07 | The comparison shows "Known total" = goods + freight only when nothing is blank, columns in supplier-letter order, a "Selectable" line that only states whether a later step could use the quote and why not. No ranking, no sorting by price, no recommendation, no landed cost | m3 | Design review 3.4 "Step 3"; T7 |
+| A59 | Claude | 2026-12-07 | The event "comparison reviewed" is readable by the buyer's organization only (`outbox_events.buyer_only`); a supplier never learns that or when the buyer compared | m3 | Test writer finding; design review 3.4 "Hidden from each supplier" |
 
 ## 5 Open checks
 
@@ -107,6 +114,7 @@ Business decisions confirmed earlier: see `BLUEPRINT.md`, chapter 1, "Confirmed 
 | Legal effect (if any) of "Open discussion" | Me + counsel | Wording beyond the demo | `BLUEPRINT.md` ch. 4; DESIGN-REVIEW part 7 |
 | m1: revoking a member's case assignments (A28): **closed in m2**, T22 rerun and T3 (b) pass on both databases | Claude | — | `app/tests/RESULTS.md` |
 | m2: not run on my Windows PC yet; "Decide-by passed" unreachable until m3; supersede and notification previews not built | Me / Claude | My yes on m2; m3 | `milestones/m2-rfq-quotes/README.md` |
+| m3: built on my "go" before my yes on m2; on branch `m3-compare-correct`, not on `main`; not run on my Windows PC. If I change m2, m3 is rebased on it | Me / Claude | My yes on m2, then on m3 | `milestones/m3-compare-correct/README.md` |
 | m1: no CSRF token on forms (A33); needed before anything leaves localhost | Me | Any non-local use | m1 build |
 | m1: on my Windows PC only the start ran (port 3001); `npm test`, PostgreSQL tests and Playwright T21 not run there | Me | Nothing (m1 approved); rerun when convenient | `app/tests/RESULTS.md` |
 | Port 3000 clashes with the Diesel demo on my PC; m1 started on 3001 | Me | Convenience only | My try on 5 Dec |
