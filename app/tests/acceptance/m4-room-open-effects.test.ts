@@ -146,7 +146,7 @@ describe('room.open on C r1 (B r2 is the other live quote)', () => {
   });
 
   it('her `can{}` has every request and comparison flag false, and the case page has no form for them [contract 8 "one more flag"; 2.1 "also drives the buttons"]', async () => {
-    expect((await buyerCase(s.ana)).can).toEqual({ cancel: false, saveRfq: false, publishRfq: false, invite: false, revokeInvitation: false, cancelRfq: false, snapshot: false, requestCorrection: false, openDiscussion: false });
+    expect((await buyerCase(s.ana)).can).toEqual({ cancel: false, saveRfq: false, publishRfq: false, invite: false, revokeInvitation: false, cancelRfq: false, snapshot: false, requestCorrection: false, openDiscussion: false, askJarvis: false, decideDraft: false }); // m5 adds the last two flags
     const page = (await s.ana.get(`/cases/${CASE_1}`)).body;
     expect(page).not.toMatch(/action="\/cases\/PMGT-2027-001\/(invitations|rfq|rfq\/cancel|cancel|comparison\/review|corrections|discussion)[^"]*"/);
   });

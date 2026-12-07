@@ -5,7 +5,7 @@ import type { Actor } from './actor.js';
 export type CaseStatus = 'Draft' | 'Request issued' | 'Quotes under review' | 'Correction requested'
   | 'Revised quote under review' | 'Discussion open' | 'Closed' | 'Expired' | 'Cancelled' | 'Superseded';
 
-export type Target = 'case' | 'membership' | 'clock' | 'counter' | 'database' | 'invitation' | 'org' | 'room';
+export type Target = 'case' | 'membership' | 'clock' | 'counter' | 'database' | 'invitation' | 'org' | 'room' | 'jarvis';
 
 export interface ActionDef {
   name: string;
@@ -52,6 +52,13 @@ export const ACTIONS: Record<string, ActionDef> = {
   'room.note.add': { name: 'room.note.add', target: 'room', needs: { assignment: ROOM_PARTICIPANT }, from: ['Discussion open'], versioned: false, outbox: 'room.note.added', viaEngine: true },
   'room.participant.revoke': { name: 'room.participant.revoke', target: 'room', needs: { assignment: 'rfq.manage' }, from: ['Discussion open'], versioned: false, outbox: 'participant.revoked', viaEngine: true },
   'room.close': { name: 'room.close', target: 'room', needs: { assignment: ROOM_PARTICIPANT }, from: ['Discussion open'], versioned: false, outbox: 'room.closed', viaEngine: true },
+  // m5: JARVIS (simulated). The buyer asks for an explanation of a reviewed comparison; the named reviewer approves a
+  // draft (which runs the correction request in the same transaction) or rejects it; the operator pauses and resumes.
+  'jarvis.explain.request': { name: 'jarvis.explain.request', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'jarvis.explain.requested', buyerOnly: true, viaEngine: true },
+  'jarvis.draft.approve': { name: 'jarvis.draft.approve', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'jarvis.draft.approved', buyerOnly: true, viaEngine: true },
+  'jarvis.draft.reject': { name: 'jarvis.draft.reject', target: 'case', needs: { assignment: 'rfq.manage' }, from: REVIEW_STATES, versioned: true, outbox: 'jarvis.draft.rejected', buyerOnly: true, viaEngine: true },
+  'jarvis.pause': { name: 'jarvis.pause', target: 'jarvis', needs: { grant: 'jarvis.pause' }, from: ['running'], versioned: false, outbox: 'jarvis.paused', viaEngine: true },
+  'jarvis.resume': { name: 'jarvis.resume', target: 'jarvis', needs: { grant: 'jarvis.pause' }, from: ['paused'], versioned: false, outbox: 'jarvis.resumed', viaEngine: true },
   // Supplier actions lock the case, then the supplier's own invitation; expectedVersion is the invitation's version.
   'quote.submit': { name: 'quote.submit', target: 'invitation', needs: { assignment: 'quote.submit' }, versioned: true, outbox: 'quote.submitted', viaEngine: true },
   'quote.revise': { name: 'quote.revise', target: 'invitation', needs: { assignment: 'quote.submit' }, versioned: true, outbox: 'quote.revised', viaEngine: true },
@@ -92,7 +99,7 @@ export function hasPermission(actor: Actor, def: ActionDef, assignmentPerms: str
   return true;
 }
 
-export interface GlobalCan { openCase: boolean; revokeMembers: boolean; advanceClock: boolean; resetDemo: boolean; viewTower: boolean; orgStatus: boolean; loadSample: boolean }
+export interface GlobalCan { openCase: boolean; revokeMembers: boolean; advanceClock: boolean; resetDemo: boolean; viewTower: boolean; orgStatus: boolean; loadSample: boolean; pauseJarvis: boolean }
 
 export function canGlobal(actor: Actor): GlobalCan {
   return {
@@ -103,10 +110,11 @@ export function canGlobal(actor: Actor): GlobalCan {
     viewTower: actor.grants.includes('tower.view'),
     orgStatus: hasPermission(actor, ACTIONS['org.suspend']),
     loadSample: hasPermission(actor, ACTIONS['demo.sample']),
+    pauseJarvis: hasPermission(actor, ACTIONS['jarvis.pause']),
   };
 }
 
-export interface CaseCan { cancel: boolean; saveRfq: boolean; publishRfq: boolean; invite: boolean; revokeInvitation: boolean; cancelRfq: boolean; snapshot: boolean; requestCorrection: boolean; openDiscussion: boolean }
+export interface CaseCan { cancel: boolean; saveRfq: boolean; publishRfq: boolean; invite: boolean; revokeInvitation: boolean; cancelRfq: boolean; snapshot: boolean; requestCorrection: boolean; openDiscussion: boolean; askJarvis: boolean; decideDraft: boolean }
 
 /** `gates.beforeDeadline` = the request's quote deadline has not passed (G-Window): no invitation after it. */
 export function canCase(actor: Actor, status: string, assignmentPerms: string[], gates: { beforeDeadline?: boolean; beforeDecideBy?: boolean } = {}): CaseCan {
@@ -116,6 +124,7 @@ export function canCase(actor: Actor, status: string, assignmentPerms: string[],
     revokeInvitation: ok('invitation.revoke'), cancelRfq: ok('rfq.cancel'),
     snapshot: ok('comparison.snapshot'), requestCorrection: ok('correction.request') && gates.beforeDecideBy !== false,
     openDiscussion: ok('room.open') && status !== 'Discussion open' && gates.beforeDecideBy !== false,
+    askJarvis: ok('jarvis.explain.request'), decideDraft: ok('jarvis.draft.approve') && gates.beforeDecideBy !== false,
   };
 }
 

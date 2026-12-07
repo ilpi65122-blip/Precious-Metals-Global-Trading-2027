@@ -112,7 +112,7 @@ export function roomPage(ctx: PageCtx, c: CaseView, room: RoomView, can: RoomCan
           <form method="post" action="/cases/${c.id}/room/close" class="room-form">
             <label for="cl-reason">Reason</label><input id="cl-reason" type="text" name="reason" required maxlength="500">
             <p><button type="submit" class="danger">Close discussion as ${me}</button></p></form></section>` : ''}
-        <p class="note">Later, not built: files, milestones, disputes, holds, a room summary by JARVIS (m5).</p>
+        <p class="note">Later, not built: files, milestones, disputes, holds, a room summary by JARVIS.</p>
       </aside>
     </div>
     <p><a href="/cases/${c.id}">Back to the case</a> · <a href="/desk">Back to the trade desk</a></p>`, ctx);

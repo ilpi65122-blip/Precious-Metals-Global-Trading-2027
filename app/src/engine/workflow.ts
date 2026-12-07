@@ -105,6 +105,7 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       let lockedInvitation: any = null;
       let lockedOrg: any = null;
       let lockedRoom: any = null;
+      let lockedJarvis: any = null;
       if (def.target === 'case') {
         const caseId = typeof req.caseId === 'string' ? req.caseId : '';
         deniedTarget = { type: 'case', id: caseId || null };
@@ -160,6 +161,9 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       } else if (def.target === 'clock') {
         deniedTarget = { type: 'demo_clock', id: '1' };
         lockedClock = (await tx.query('SELECT * FROM demo_clock WHERE id = 1 FOR UPDATE'))[0];
+      } else if (def.target === 'jarvis') {
+        deniedTarget = { type: 'jarvis', id: '1' };
+        lockedJarvis = (await tx.query('SELECT * FROM jarvis_state WHERE id = 1 FOR UPDATE'))[0];
       } else if (def.target === 'counter') {
         deniedTarget = { type: 'case', id: null };
         lockedCounter = (await tx.query('SELECT * FROM case_counters WHERE year = 2027 FOR UPDATE'))[0];
@@ -188,12 +192,13 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       }
       if (!hasPermission(actor, def, assignmentPerms)) throw new EngineError('forbidden');
       if (def.from) {
-        const state = lockedOrg?.status ?? lockedCase?.status ?? lockedMembership?.status;
+        const state = lockedJarvis ? (lockedJarvis.paused ? 'paused' : 'running') : lockedOrg?.status ?? lockedCase?.status ?? lockedMembership?.status;
+        if (lockedJarvis && !def.from.includes(state)) throw new EngineError('invalid_state', state === 'paused' ? 'JARVIS is already paused' : 'JARVIS is not paused');
         if (!def.from.includes(state)) throw new EngineError('invalid_state', `Not possible: the ${def.target === 'org' ? 'organization' : def.target === 'room' ? 'case' : def.target} is ${state}`);
       }
 
       // 4. The change.
-      const change = await perform(tx, def.name, actor, payload, { lockedCase, lockedMembership, lockedClock, lockedCounter, lockedInvitation, lockedOrg, lockedRoom });
+      const change = await perform(tx, def.name, actor, payload, { lockedCase, lockedMembership, lockedClock, lockedCounter, lockedInvitation, lockedOrg, lockedRoom, lockedJarvis });
 
       faults.hit('after_change_before_audit');
       await audit(tx, {
@@ -204,13 +209,13 @@ export async function apply(db: Db, req: ApplyRequest): Promise<ApplyResult> {
       faults.hit('after_change_before_outbox');
       await tx.query(
         `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id, buyer_only, room_id, private_org_id) VALUES ($1, $2, $3, $4, $5, now_demo(), $6, $7, $8, $9)`,
-        [def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload), change.supplierOrgId ?? null, def.buyerOnly === true, change.roomId ?? null, change.privateOrgId ?? null]);
+        [change.outbox ?? def.outbox, change.caseId, change.caseVersion, change.targetId, JSON.stringify(change.outboxPayload), change.supplierOrgId ?? null, (change.buyerOnly ?? def.buyerOnly) === true, change.roomId ?? null, change.privateOrgId ?? null]);
       // Further events of the same transaction: the expiry sweep's (actor: the system, "demo clock") and those the engine
       // writes inside room.open (gap.acknowledged, quote.not_selected; actor: the buyer who opened the discussion).
       for (const x of change.extras ?? []) {
         await audit(tx, {
           actor: x.by === 'engine' ? req.actor : SYSTEM, action: x.action, caseId: x.caseId, caseVersion: x.caseVersion, targetType: x.targetType, targetId: x.targetId,
-          result: 'ok', status: 200, reasonCode: x.by === 'engine' ? 'engine.room_open' : 'system.demo_clock', reasonText: null, before: x.before, after: x.after,
+          result: 'ok', status: 200, reasonCode: x.by === 'engine' ? (x.reasonCode ?? 'engine.room_open') : 'system.demo_clock', reasonText: null, before: x.before, after: x.after,
         });
         await tx.query(
           `INSERT INTO outbox_events (type, case_id, case_version, target_id, payload, created_at, supplier_org_id) VALUES ($1, $2, $3, $4, $5, now_demo(), $6)`,

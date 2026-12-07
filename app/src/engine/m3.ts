@@ -48,7 +48,7 @@ export async function snapshot(tx: Tx, c: any, actor: Actor): Promise<Change> {
 export async function requestCorrection(tx: Tx, c: any, actor: Actor, payload: Record<string, unknown>): Promise<Change> {
   const id = payload.revisionId;
   if (typeof id !== 'string' || !UUID.test(id)) throw bad('revisionId is required');
-  const rev = (await tx.query('SELECT id, quote_id, revision_no, supplier_org_id FROM quote_revisions WHERE id = $1 AND case_id = $2', [id, c.id]))[0];
+  const rev = (await tx.query('SELECT id, quote_id, revision_no, supplier_org_id, submitted_by FROM quote_revisions WHERE id = $1 AND case_id = $2', [id, c.id]))[0];
   if (!rev) throw new EngineError('not_found');
   const q = (await tx.query(
     `SELECT q.*, i.status AS inv_status, i.id AS inv_id, o.status AS org_status FROM quotes q
@@ -69,6 +69,11 @@ export async function requestCorrection(tx: Tx, c: any, actor: Actor, payload: R
     `INSERT INTO correction_requests (id, revision_id, quote_id, case_id, supplier_org_id, reason, requested_at, requested_by)
      VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now_demo(), $6) RETURNING id`, [rev.id, q.id, c.id, q.supplier_org_id, why, actor.userId]))[0];
   await tx.query(`UPDATE quotes SET status = 'correction_requested' WHERE id = $1`, [q.id]);
+  // m5: a local notification preview for the person who submitted the returned revision (reason only; nothing is sent).
+  await tx.query(
+    `INSERT INTO notification_previews (id, case_id, user_id, org_id, kind, body, created_at)
+     SELECT gen_random_uuid(), $1, $2, $3, 'correction.requested', 'Correction requested on your quote for ' || f.number || '. The buyer''s reason: "' || $4 || '"', now_demo()
+       FROM rfqs f WHERE f.case_id = $1`, [c.id, rev.submitted_by, q.supplier_org_id, why]);
   const inv = (await tx.query('UPDATE invitations SET version = version + 1 WHERE id = $1 RETURNING version', [q.inv_id]))[0];
   const r = await recompute(tx, c);
   return {

@@ -59,7 +59,7 @@ export function page(title: string, body: Safe, ctx: PageCtx, opts: { publicPage
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E161C">
-<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m4c"><link rel="stylesheet" href="/static/vault.css?v=m3a">
+<title>${html`${title}`} · PMGT 2027 · Synthetic demo</title><link rel="stylesheet" href="/static/app.css?v=m5a"><link rel="stylesheet" href="/static/vault.css?v=m3a">
 <script src="/static/light.js?v=m4c" defer></script></head>
 <body class="${opts.publicPage ? 'public' : 'working'}"><a class="skip" href="#main">Skip to content</a>${VAULT}${top}
 <main id="main" tabindex="-1" class="${opts.publicPage ? '' : 'work'}">${body}</main>
@@ -165,7 +165,7 @@ export function publicPage(ctx: PageCtx): string {
         <figure class="show wide"><div class="show-stage pour-stage" aria-hidden="true">
             <div class="mould"><span class="melt"></span>
               <ol class="marks"><li>Open case</li><li>Request</li><li>Private quotes</li><li>Compare</li><li>Discussion</li></ol></div></div>
-          <figcaption><b>The pour.</b> A case fills step by step, like a mould. In the demo all five steps are built (m1 to m4); JARVIS comes in m5.</figcaption></figure>
+          <figcaption><b>The pour.</b> A case fills step by step, like a mould. In the demo all five steps are built (m1 to m5), with a simulated JARVIS.</figcaption></figure>
       </div>
     </div></section>
 
@@ -192,12 +192,12 @@ export function publicPage(ctx: PageCtx): string {
     </div></section>
 
     <section class="section" aria-labelledby="h-jarvis"><div class="wrap jarvis">
-      <div><p class="eyebrow">JARVIS · not built yet (m5)</p>
+      <div><p class="eyebrow">JARVIS · simulated in the demo (m5)</p>
         <h2 id="h-jarvis">An assistant that explains and drafts. Never decides.</h2>
-        <p class="lede">In the demo JARVIS will be simulated and rule-based. It works only within the reader's own permissions, cites what it read,
+        <p class="lede">In the demo JARVIS is simulated and rule-based (no AI model). It works only within the reader's own permissions, cites what it read,
           never recommends a supplier, never sends anything itself and never calculates prices.</p>
         <p class="note">16 specialists are planning targets from the earlier outline. Names are proposals; roles are not decided.
-          The two marked are the ones the demo plans to simulate.</p></div>
+          The two marked are the ones the demo simulates.</p></div>
       <ul class="orbs" aria-label="16 proposed JARVIS specialists">${specialists.map((n, i) => html`<li class="${i === 1 || i === 3 ? 'on' : ''}"><b>${String(i + 1).padStart(2, '0')}</b>${n}</li>`)}</ul>
     </div></section>
 
@@ -215,7 +215,7 @@ export function publicPage(ctx: PageCtx): string {
 
     <section class="section" aria-labelledby="h-road"><div class="wrap">
       <p class="eyebrow">Build roadmap</p><h2 id="h-road">Where the demo stands.</h2>
-      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm4' ? 'now' : n < 'm4' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm4' ? 'Now · ' : n < 'm4' ? 'Built · ' : 'Not built yet · '}${d}</small></li>`)}</ol>
+      <ol class="roadmap">${roadmap.map(([n, t, d]) => html`<li class="${n === 'm5' ? 'now' : n < 'm5' ? 'done' : ''} reveal"><b>${n}</b><span>${t}</span><small>${n === 'm5' ? 'Now · ' : n < 'm5' ? 'Built · ' : 'Not built yet · '}${d}</small></li>`)}</ol>
     </div></section>
 
     <section class="section" id="contact" aria-labelledby="h-contact" style="padding-bottom:4rem"><div class="wrap">
@@ -259,7 +259,7 @@ function greeting(ctx: PageCtx) {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-export function deskPage(ctx: PageCtx, cases: CaseView[], idemKey: string, message?: string): string {
+export function deskPage(ctx: PageCtx, cases: CaseView[], idemKey: string, message?: string, jarvis?: Safe): string {
   const a = ctx.actor!;
   const n = (s: string) => cases.filter((c) => c.status === s).length;
   const isBuyer = !!ctx.can?.openCase;
@@ -295,8 +295,7 @@ export function deskPage(ctx: PageCtx, cases: CaseView[], idemKey: string, messa
         <div class="card"><h3>What you can do here</h3>
           <ul class="checks">${isBuyer ? html`<li>Open a case, write and publish a request</li><li>Invite approved suppliers; revoke an invitation</li><li>Compare the quotes with their gaps; ask a supplier for a correction</li>` : html`<li>See the cases you are invited to</li><li>Quote, revise before the deadline, or withdraw</li>`}
             <li>See your organization's actions on your cases</li></ul></div>
-        <div class="card"><h3>Coming next</h3>
-          <p class="note" style="margin:0"><span class="chip later">m5</span> JARVIS: not built yet (m5).</p></div>
+        ${jarvis ?? ''}
       </aside>
     </div>`, ctx);
 }
@@ -378,7 +377,7 @@ export function orgPage(ctx: PageCtx, members: MemberView[], message?: string, i
     <p class="note">Their cases stay; their case assignments end in the same step.</p>`, ctx);
 }
 
-export function towerPage(ctx: PageCtx, cases: any[], deniedCount: number, recent: any[], message?: string, extra?: { sample?: Safe; orgs?: Safe }): string {
+export function towerPage(ctx: PageCtx, cases: any[], deniedCount: number, recent: any[], message?: string, extra?: { sample?: Safe; orgs?: Safe; jarvis?: Safe }): string {
   const stalled = cases.filter((c) => c.stalled).length;
   return page('Control tower', html`
     <section class="pagehead">${seal('CONTROL TOWER · METADATA ONLY · ')}
@@ -417,8 +416,7 @@ export function towerPage(ctx: PageCtx, cases: any[], deniedCount: number, recen
             <button type="submit" class="danger">Reset the demo to the seed</button></form>
         </section>
         ${extra?.orgs ?? ''}
-        <div class="card"><h3>JARVIS health</h3>
-          <p class="note">JARVIS: not built yet (m5). Events behind, drafts pending, pause and resume: not built yet (m5).</p></div>
+        ${extra?.jarvis ?? ''}
       </aside>
     </div>`, ctx);
 }

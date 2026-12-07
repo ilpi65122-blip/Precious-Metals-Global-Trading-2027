@@ -19,6 +19,8 @@ export interface Extra {
   before: unknown; after: unknown; outbox: string; supplierOrgId: string | null; outboxPayload: Record<string, unknown>;
   /** 'engine' = written by the engine inside the actor's own action (m4 room.open); default: the expiry sweep. */
   by?: 'engine';
+  /** Audit reason code of an engine-written event (default: engine.room_open). */
+  reasonCode?: string;
 }
 
 export interface Change {
@@ -38,6 +40,10 @@ export interface Change {
   roomId?: string | null;
   /** m4: the event is about a private note; only that organization may read it. */
   privateOrgId?: string | null;
+  /** m5: the outbox type, when one action has more than one outcome (a draft approved or blocked). */
+  outbox?: string;
+  /** m5: the event is for the buyer's organization only. */
+  buyerOnly?: boolean;
   /** Further events written in the same transaction by the system (the expiry sweep). */
   extras?: Extra[];
 }
@@ -228,7 +234,7 @@ export const conflict = (m: string) => new EngineError('invalid_state', m);
 
 // ---------- the actions ----------
 export async function performM2(tx: Tx, action: string, actor: Actor, payload: Record<string, unknown>,
-  locked: { lockedCase?: any; lockedInvitation?: any; lockedOrg?: any; lockedRoom?: any }): Promise<Change | null> {
+  locked: { lockedCase?: any; lockedInvitation?: any; lockedOrg?: any; lockedRoom?: any; lockedJarvis?: any }): Promise<Change | null> {
   const c = locked.lockedCase;
   switch (action) {
     case 'rfq.save': case 'rfq.publish': {
@@ -391,6 +397,9 @@ export async function performM2(tx: Tx, action: string, actor: Actor, payload: R
         result: { orgId: o.id, status },
       };
     }
+    case 'jarvis.explain.request': return (await import('./m5.js')).explainRequest(tx, c, actor, payload);
+    case 'jarvis.draft.approve': case 'jarvis.draft.reject': return (await import('./m5.js')).draftDecide(tx, action, c, actor, payload);
+    case 'jarvis.pause': case 'jarvis.resume': return (await import('./m5.js')).jarvisSwitch(tx, action, locked.lockedJarvis, actor);
     default: return null;
   }
 }

@@ -7,6 +7,7 @@ import { seed } from '../seed/seed.js';
 import { people, orgOf, type PersonaKey } from '../seed/cast.js';
 import { buildApp } from './app.js';
 import { faults, type FaultPoint } from './engine/faults.js';
+import { runOnce, type ServiceClient } from './jarvis/worker.js';
 
 export interface Res { status: number; body: string; headers: Record<string, any>; json(): any }
 
@@ -45,6 +46,14 @@ export interface TestApp {
   sqlOperator(sql: string, params?: unknown[]): Promise<any[]>;
   sqlAdmin(sql: string, params?: unknown[]): Promise<any[]>;
   faults: { failOnce(point: FaultPoint): void };
+  /** m5: the JARVIS worker, run in-process through the same HTTP routes and token as the separate program. */
+  jarvis: {
+    token: string;
+    /** One pass of the worker (read events, propose, acknowledge). */
+    tick(opts?: { crashBeforeAck?: boolean }): Promise<{ paused: boolean; events: number; proposed: number; refused: number }>;
+    /** A raw call to the service routes with any (or no) token. */
+    call(method: 'GET' | 'POST', path: string, body?: unknown, token?: string | null): Promise<Res>;
+  };
   close(): Promise<void>;
 }
 
@@ -58,7 +67,8 @@ export async function createTestApp(): Promise<TestApp> {
     db = await openPglite();
   }
   await db.tx((tx) => rebuildSchema(tx, seed));
-  const app = await buildApp({ db, cookieSecret: 'test-secret-not-used-outside-tests-0123456789' });
+  const jarvisToken = 'synthetic-test-token-for-the-jarvis-worker-0123456789';
+  const app = await buildApp({ db, cookieSecret: 'test-secret-not-used-outside-tests-0123456789', jarvisToken });
   await app.ready();
 
   const personas = Object.fromEntries(people.map((p) => [p.key, { userId: p.userId, orgId: orgOf(p.org).id, membershipId: p.membershipId }])) as TestApp['personas'];
@@ -76,6 +86,17 @@ export async function createTestApp(): Promise<TestApp> {
     sqlOperator: (sql, params) => asReader(db, { role: 'operator' }, (tx) => tx.query(sql, params)),
     sqlAdmin: (sql, params) => db.tx((tx) => tx.query(sql, params)),
     faults: { failOnce: (point) => faults.failOnce(point) },
+    jarvis: (() => {
+      const call = async (method: 'GET' | 'POST', path: string, body?: unknown, token: string | null = jarvisToken): Promise<Res> => {
+        const r = await app.inject({ method, url: path, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' }, payload: method === 'POST' ? JSON.stringify(body ?? {}) : undefined });
+        return { status: r.statusCode, body: r.body, headers: r.headers, json: () => JSON.parse(r.body) };
+      };
+      const client: ServiceClient = {
+        get: async (p) => { const r = await call('GET', p); return { status: r.status, json: r.json() }; },
+        post: async (p, b) => { const r = await call('POST', p, b); return { status: r.status, json: r.json() }; },
+      };
+      return { token: jarvisToken, call, tick: (opts) => runOnce(client, opts) };
+    })(),
     async close() { await app.close(); await db.close(); },
   };
 }

@@ -392,3 +392,21 @@ textarea { resize: vertical; }
 /* The room's jump links must land exactly: no scroll-driven entrance on its cards. */
 main.work .grid.room > * > .card { animation: none; }
 @media (max-width: 860px) { .room-nav { display: flex; } .thread li { max-width: 100%; } .confirm .actions > * { flex: 1 1 100%; justify-content: center; } }
+
+/* m5: JARVIS panel (simulated) */
+.jv-banner { margin: 0 0 .8rem; font: 700 .72rem/1.3 var(--font); letter-spacing: .08em; color: var(--gold); border: 1px dashed var(--line-2); border-radius: .5rem; padding: .45rem .7rem; }
+.jv-task { border-top: 1px solid var(--line); padding: 1rem 0 .2rem; }
+.jv-task.stale { opacity: .78; }
+.jv-task h3 { margin: 0 0 .2rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.jv-lines { margin: .6rem 0 .8rem; padding-left: 1.3rem; display: grid; gap: .45rem; }
+.jv-lines li { overflow-wrap: anywhere; }
+.jv-cites { display: inline-flex; flex-wrap: wrap; gap: .3rem; vertical-align: middle; }
+.chip.cite { color: var(--ivory); background: rgba(233,194,122,.07); font-weight: 600; letter-spacing: 0; }
+.jv-draft { border: 1px solid var(--line-2); border-radius: .7rem; padding: .9rem 1rem; margin: .6rem 0 1rem; background: rgba(233,194,122,.04); }
+.jv-draft h4 { margin: 0 0 .6rem; font-size: .95rem; display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.jv-draft blockquote { margin: 0 0 .6rem; padding-left: .8rem; border-left: 3px solid var(--line-2); overflow-wrap: anywhere; }
+.jv-form textarea { max-width: none; }
+.jv-previews { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .5rem; }
+.jv-previews li { overflow-wrap: anywhere; }
+.jv-previews .t { color: var(--muted); font-size: .85rem; }
+#h-jarvis { scroll-margin-top: 14rem; }

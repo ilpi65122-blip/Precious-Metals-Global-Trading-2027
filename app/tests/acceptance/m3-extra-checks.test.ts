@@ -307,8 +307,9 @@ describe('m3 extra: the form routes of contract 7.3', () => {
   it('the buyer\'s page says where the m4 and m5 buttons would be that they are not built [job file Task "the screen says so where their buttons would be"]', async () => {
     const tx = text((await s.ana.get(`/cases/${CASE_1}`)).body);
     expect(tx).toMatch(/m4/);
-    expect(tx).toMatch(/m5/);
-    expect((await s.ana.get(`/cases/${CASE_1}`)).body).not.toMatch(/action="[^"]*(room|discussion|jarvis)[^"]*"/i);
+    // m5 changed this rule: JARVIS is built now, so the page has its panel instead of a "not built" note.
+    expect(tx).toMatch(/SIMULATED JARVIS/);
+    expect((await s.ana.get(`/cases/${CASE_1}`)).body).not.toMatch(/action="[^"]*(room|discussion)[^"]*"/i);
   });
 });
 

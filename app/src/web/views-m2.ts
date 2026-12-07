@@ -150,7 +150,7 @@ function comparisonSection(ctx: PageCtx, c: CaseView, can: CaseCan, cmp: Compari
     <div class="cmp-actions">
       ${can.snapshot ? html`<form method="post" action="/cases/${c.id}/comparison/review"><input type="hidden" name="expectedVersion" value="${c.version}">
         <button type="submit" ${rv?.current ? new Safe('class="ghost"') : ''}>Mark this comparison as reviewed as ${a.orgName} (${a.orgLetter})</button></form>` : ''}
-      <p class="note">"Selectable" says what would block opening a discussion. Opening a discussion does not accept a quote, place an order or move funds. It is not intended to form a contract (legal effect open, pending review). "Ask JARVIS to explain" comes in m5 (not built yet).</p>
+      <p class="note">"Selectable" says what would block opening a discussion. Opening a discussion does not accept a quote, place an order or move funds. It is not intended to form a contract (legal effect open, pending review). "Ask JARVIS to explain" is in the JARVIS panel below.</p>
     </div></section>`;
 }
 
@@ -192,7 +192,7 @@ export function requestSection(ctx: PageCtx, c: CaseView, can: CaseCan, req: Buy
 }
 
 // ---------- Supplier: the case page ----------
-export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, timeline: any[], message?: string, info?: string, posted?: Posted): string {
+export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, timeline: any[], message?: string, info?: string, posted?: Posted, jarvis?: Safe): string {
   const a = ctx.actor!; const r = s.rfq; const q = s.quote; const c = s.c;
   const cur = q?.revisions.find((x) => x.state === 'current');
   const nextNo = (q?.currentRevisionNo ?? 0) + 1;
@@ -247,6 +247,7 @@ export function supplierCasePage(ctx: PageCtx, s: SupplierCase, can: QuoteCan, t
           <input type="hidden" name="expectedVersion" value="${s.invitation.version}">
           <label for="wd-reason">Reason (optional)</label><input id="wd-reason" type="text" name="reason" maxlength="500">
           <p style="margin:.9rem 0 0"><button type="submit" class="danger">Withdraw quote as ${a.orgName} (${a.orgLetter})</button></p></form>` : ''}
+        ${jarvis ?? ''}
       </div>
       <aside>
         <section class="card" aria-labelledby="h-own"><h2 id="h-own">Your quote</h2>

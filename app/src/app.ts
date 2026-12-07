@@ -18,6 +18,10 @@ import * as views2 from './web/views-m2.js';
 import { loadSample } from './engine/sample.js';
 import * as m4 from './reads-m4.js';
 import * as views4 from './web/views-m4.js';
+import * as m5 from './reads-m5.js';
+import * as views5 from './web/views-m5.js';
+import { html } from './web/html.js';
+import { serviceAuth, servicePoll, servicePropose, serviceAck, registerToken, sha256, ServiceError } from './engine/m5.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const COOKIE = 'pmgt_session';
@@ -27,13 +31,19 @@ declare module 'fastify' {
   interface FastifyRequest { actor: Actor | null; sessionState: 'none' | 'active' | 'ended' }
 }
 
-export interface AppOptions { db: Db; cookieSecret: string; logger?: boolean }
+export interface AppOptions {
+  db: Db; cookieSecret: string; logger?: boolean;
+  /** m5: the JARVIS worker's token. Only its hash is kept (in memory here, and in `service_tokens`). Without it the service routes refuse everyone. */
+  jarvisToken?: string;
+}
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const { db } = opts;
   const app = Fastify({ logger: opts.logger ?? false });
   await app.register(cookie, { secret: opts.cookieSecret });
   await app.register(formbody);
+  const jarvisHash = opts.jarvisToken ? sha256(opts.jarvisToken) : null;
+  if (jarvisHash) await registerToken(db, jarvisHash);
   app.decorateRequest('actor', null);
   app.decorateRequest('sessionState', 'none');
 
@@ -102,7 +112,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (a.grants.includes('tower.view')) return reply.redirect('/tower', 303);
     if (a.orgKind === 'platform') return sendHtml(reply, views.placeholderDesk(await ctx(req)));
     const msg = (req.query as any).msg;
-    sendHtml(reply, views.deskPage(await ctx(req), [...(await reads.listCases(db, a)), ...(await m2.supplierCases(db, a))], randomUUID(), typeof msg === 'string' ? msg.slice(0, 200) : undefined));
+    sendHtml(reply, views.deskPage(await ctx(req), [...(await reads.listCases(db, a)), ...(await m2.supplierCases(db, a))], randomUUID(), typeof msg === 'string' ? msg.slice(0, 200) : undefined,
+      views5.deskCard(await m5.deskJarvis(db, a))));
   });
   app.post('/desk/cases', async (req, reply) => {
     const a = requirePage(req, reply); if (!a) return;
@@ -130,12 +141,14 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (found) {
       const br = await m2.buyerRequest(db, actor, id);
       const can = canCase(actor, found.c.status, found.assignmentPerms, { beforeDeadline: br.rfq?.beforeDeadline, beforeDecideBy: br.rfq?.beforeDecideBy });
-      const request = views2.requestSection(await ctx(req), found.c, can, br, o.posted, o.info);
+      const published = !!br.rfq && br.rfq.status !== 'draft';
+      const request = html`${views2.requestSection(await ctx(req), found.c, can, br, o.posted, o.info)}${published ? views5.buyerPanel(await ctx(req), found.c, can, await m5.jarvisCase(db, actor, id, 'buyer')) : ''}`;
       return sendHtml(reply, views.casePage(await ctx(req), found.c, can, await reads.caseAudit(db, actor, id), o.message, request), o.status ?? 200);
     }
     const s = await m2.supplierCase(db, actor, id);
     if (s) {
-      return sendHtml(reply, views2.supplierCasePage(await ctx(req), s, canQuote(actor, s.perms, s.state), await reads.caseAudit(db, actor, id), o.message, o.info, o.posted), o.status ?? 200);
+      return sendHtml(reply, views2.supplierCasePage(await ctx(req), s, canQuote(actor, s.perms, s.state), await reads.caseAudit(db, actor, id), o.message, o.info, o.posted,
+        views5.supplierPanel(s.c, await m5.jarvisCase(db, actor, id, 'supplier'))), o.status ?? 200);
     }
     await auditDeniedRead(db, identity(actor), 'case.view', 'case', id);
     return sendHtml(reply, views.notFoundPage(await ctx(req)), 404);
@@ -183,6 +196,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   caseAction('/cases/:id/comparison/review', () => ({ action: 'comparison.snapshot', payload: {}, info: (r) => `Reviewed as ${r.label}.` }));
   caseAction('/cases/:id/corrections', (b) => ({ action: 'correction.request', payload: { revisionId: b.revisionId, reason: b.reason }, info: () => 'Correction requested. The supplier sees your reason only.' }));
   caseAction('/cases/:id/quote/withdraw', (b) => ({ action: 'quote.withdraw', payload: { reason: b.reason }, info: () => 'Quote withdrawn.' }));
+
+  // ---------- m5: JARVIS (simulated) on a case ----------
+  caseAction('/cases/:id/jarvis/explain', (b) => ({ action: 'jarvis.explain.request', payload: { snapshotId: b.snapshotId }, info: (r) => `JARVIS was asked to explain ${r.label}.` }));
+  caseAction('/cases/:id/jarvis/drafts/:draftId/approve', (b, p) => ({ action: 'jarvis.draft.approve', payload: { draftId: p.draftId, body: b.body },
+    info: (r) => (r.draftStatus === 'blocked' ? 'Draft blocked: the person it was written to no longer has access. Nothing was requested.' : 'Draft approved. Correction requested: the supplier sees your text as the reason.') }));
+  caseAction('/cases/:id/jarvis/drafts/:draftId/reject', (_b, p) => ({ action: 'jarvis.draft.reject', payload: { draftId: p.draftId }, info: () => 'Draft rejected. Nothing was requested.' }));
 
   // ---------- m4: open a discussion, and the room ----------
   const notFoundPage = async (req: FastifyRequest, reply: FastifyReply) => sendHtml(reply, views.notFoundPage(req.actor ? await ctx(req) : { actor: null, can: null, clock: null, path: '' }), 404);
@@ -295,7 +314,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const c = await ctx(req); const cases = await reads.towerCases(db);
     const fresh = cases.length === 0 && !!c.clock && c.clock.day === 0 && c.clock.time < '14:00';
     sendHtml(reply, views.towerPage(c, cases, audit.deniedCount, audit.events.slice(0, 8), typeof msg === 'string' ? msg.slice(0, 200) : undefined,
-      { sample: c.can?.loadSample ? views2.sampleForm(c, fresh) : undefined, orgs: c.can?.orgStatus ? views2.orgsCard(await m2.towerOrgs(db)) : undefined }));
+      { sample: c.can?.loadSample ? views2.sampleForm(c, fresh) : undefined, orgs: c.can?.orgStatus ? views2.orgsCard(await m2.towerOrgs(db)) : undefined,
+        jarvis: views5.towerCard(await m5.towerJarvis(db), !!c.can?.pauseJarvis) }));
   });
   app.get('/tower/audit', async (req, reply) => {
     if (!(await towerGuard(req, reply))) return;
@@ -310,6 +330,16 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const b = (req.body ?? {}) as any;
     try {
       await apply(db, { action: 'clock.advance', actor: identity(a), expectedVersion: b.expectedVersion, payload: { hours: /^\d+$/.test(String(b.hours ?? '')) ? Number(b.hours) : b.hours } });
+      return reply.redirect('/tower', 303);
+    } catch (e) {
+      if (e instanceof EngineError && e.status !== 404 && a.grants.includes('tower.view')) return reply.redirect(`/tower?msg=${encodeURIComponent(e.message)}`, 303);
+      return pageError(req, reply, e);
+    }
+  });
+  app.post('/tower/jarvis', async (req, reply) => {
+    const a = requirePage(req, reply); if (!a) return;
+    try {
+      await apply(db, { action: (req.body as any)?.do === 'resume' ? 'jarvis.resume' : 'jarvis.pause', actor: identity(a), payload: {} });
       return reply.redirect('/tower', 303);
     } catch (e) {
       if (e instanceof EngineError && e.status !== 404 && a.grants.includes('tower.view')) return reply.redirect(`/tower?msg=${encodeURIComponent(e.message)}`, 303);
@@ -432,6 +462,19 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       const { perms, ...view } = room;
       return { room: view, can: canRoom(req.actor!, room.status, perms) };
     });
+    // m5: JARVIS on a case (the reader's own tasks; a reviewer's own drafts), one task by id, previews, operator counts.
+    api.get('/cases/:id/jarvis', async (req, reply) => {
+      const id = (req.params as any).id as string;
+      const side = (await reads.getCase(db, req.actor!, id)) ? 'buyer' : (await m2.supplierCase(db, req.actor!, id)) ? 'supplier' : null;
+      if (!side) { await auditDeniedRead(db, identity(req.actor!), 'jarvis.view', 'case', id); return notFoundJson(reply); }
+      return { jarvis: await m5.jarvisCase(db, req.actor!, id, side) };
+    });
+    byId('/jarvis/tasks/:id', 'task', (a, id) => m5.taskById(db, a, id));
+    api.get('/jarvis/queue', async (req) => m5.deskJarvis(db, req.actor!));
+    api.get('/tower/jarvis', async (req, reply) => {
+      if (!req.actor!.grants.includes('tower.view')) { await auditDeniedRead(db, identity(req.actor!), 'tower.view', 'tower', null); return notFoundJson(reply); }
+      return { jarvis: await m5.towerJarvis(db) };
+    });
     api.get('/tower/orgs', async (req, reply) => {
       if (!req.actor!.grants.includes('tower.view')) { await auditDeniedRead(db, identity(req.actor!), 'tower.view', 'tower', null); return notFoundJson(reply); }
       return { organizations: await m2.towerOrgs(db) };
@@ -474,6 +517,23 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     });
   }, { prefix: '/api' });
 
+  // ---------- The JARVIS worker's only door: token, no cookie, no access to /api or pages ----------
+  app.register(async (svc) => {
+    svc.addHook('preHandler', async (req, reply) => {
+      const h = req.headers.authorization; const token = typeof h === 'string' && h.startsWith('Bearer ') ? h.slice(7) : undefined;
+      if (!(await serviceAuth(db, token, jarvisHash))) return reply.code(401).send({ error: { status: 401, code: 'unauthorized', message: 'Unauthorized' } });
+    });
+    const run = async (reply: FastifyReply, fn: () => Promise<unknown>) => {
+      try { return await fn(); } catch (e) {
+        if (e instanceof ServiceError) return reply.code(e.status).send({ error: { status: e.status, code: e.code, message: e.message } });
+        throw e;
+      }
+    };
+    svc.get('/events', async (_req, reply) => run(reply, () => servicePoll(db)));
+    svc.post('/tasks', async (req, reply) => run(reply, () => servicePropose(db, req.body)));
+    svc.post('/events/:seq/ack', async (req, reply) => run(reply, () => serviceAck(db, (req.params as any).seq)));
+  }, { prefix: '/jarvis-api' });
+
   app.setNotFoundHandler(async (req, reply) => {
     if (req.url.startsWith('/api/')) return notFoundJson(reply);
     return sendHtml(reply, views.notFoundPage(await ctx(req)), 404);
@@ -483,7 +543,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const raw = (err as any).statusCode && (err as any).statusCode < 500 ? (err as any).statusCode : 500;
     const status = raw === 400 ? 422 : raw; // malformed input is 422 (BLUEPRINT ch. 5)
     const message = status === 500 ? 'Something went wrong. Nothing was saved.' : 'Invalid request';
-    if (req.url.startsWith('/api/')) return reply.code(status).send({ error: { status, code: status === 500 ? 'internal' : 'invalid_input', message } });
+    if (req.url.startsWith('/api/') || req.url.startsWith('/jarvis-api/')) return reply.code(status).send({ error: { status, code: status === 500 ? 'internal' : 'invalid_input', message } });
     return sendHtml(reply, views.errorPage({ actor: null, can: null, clock: null, path: '' }, status, message), status);
   });
 
